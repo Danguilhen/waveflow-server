@@ -15,8 +15,8 @@ use super::podcasts::parse_podcast_settings;
 use super::scrobbling::parse_destinations;
 use super::tools::{executable_dir, resolve_tool};
 use super::{
-    CanvasLimits, Config, LastFmApplication, LibraryEventRetention, RemoteArtworkSettings,
-    ScrobbleLimits, UploadLimits, DEFAULT_SCROBBLE_MAX_ATTEMPTS,
+    AuthMode, CanvasLimits, Config, LastFmApplication, LibraryEventRetention,
+    RemoteArtworkSettings, ScrobbleLimits, UploadLimits, DEFAULT_SCROBBLE_MAX_ATTEMPTS,
 };
 
 impl Config {
@@ -271,6 +271,72 @@ impl Config {
         // own turns the copies off with it.
         let migration_backups = parse_env::<usize>("WAVEFLOW_MIGRATION_BACKUPS", "3")?;
 
+        // How people sign in: local passwords, local plus the provider button,
+        // or the provider only. In `oidc` mode the provider must be able to
+        // say who is allowed in, so its settings are refused outright rather
+        // than admitted silently.
+        let auth_mode = super::oidc::parse_auth_mode()?;
+        let oidc_issuer = super::oidc::parse_oidc_issuer()?;
+        let oidc_client_id = super::oidc::parse_oidc_client_id()?;
+        let oidc_client_secret_file =
+            super::oidc::parse_oidc_client_secret_file()?;
+        let oidc_provider_name = super::oidc::parse_oidc_provider_name()?;
+        let oidc_required_groups = super::oidc::parse_oidc_required_groups()?;
+        let oidc_admin_group = super::oidc::parse_oidc_admin_group()?;
+        let oidc_auto_provision = super::oidc::parse_oidc_auto_provision()?;
+        let oidc_state_ttl = super::oidc::parse_oidc_state_ttl()?;
+        let oidc_refresh_token_ttl = super::oidc::parse_oidc_refresh_token_ttl()?;
+
+        match auth_mode {
+            AuthMode::Oidc => {
+                let issuer = oidc_issuer
+                    .as_deref()
+                    .filter(|value| !value.is_empty())
+                    .ok_or_else(|| {
+                        anyhow::anyhow!(
+                            "WAVEFLOW_AUTH_MODE=oidc requires WAVEFLOW_OIDC_ISSUER"
+                        )
+                    })?;
+                let _ = url::Url::parse(issuer).map_err(|error| {
+                    anyhow::anyhow!("invalid WAVEFLOW_OIDC_ISSUER {issuer:?}: {error}")
+                })?;
+                if oidc_client_id.as_deref().filter(|v| !v.is_empty()).is_none() {
+                    anyhow::bail!(
+                        "WAVEFLOW_AUTH_MODE=oidc requires WAVEFLOW_OIDC_CLIENT_ID"
+                    );
+                }
+                if oidc_client_secret_file.is_none() {
+                    anyhow::bail!(
+                        "WAVEFLOW_AUTH_MODE=oidc requires WAVEFLOW_OIDC_CLIENT_SECRET_FILE"
+                    );
+                }
+                if oidc_required_groups.is_empty() {
+                    anyhow::bail!(
+                        "WAVEFLOW_AUTH_MODE=oidc requires WAVEFLOW_OIDC_REQUIRED_GROUPS"
+                    );
+                }
+            }
+            AuthMode::Hybrid => {
+                if oidc_issuer.is_some() || oidc_client_id.is_some() {
+                    anyhow::bail!(
+                        "WAVEFLOW_AUTH_MODE=hybrid requires no OIDC settings yet; \
+                         set WAVEFLOW_AUTH_MODE=oidc to require the provider"
+                    );
+                }
+            }
+            AuthMode::Local => {
+                if oidc_issuer.is_some()
+                    || oidc_client_id.is_some()
+                    || oidc_client_secret_file.is_some()
+                {
+                    anyhow::bail!(
+                        "WAVEFLOW_AUTH_MODE=local does not use OIDC settings; \
+                         set WAVEFLOW_AUTH_MODE=hybrid or oidc"
+                    );
+                }
+            }
+        }
+
         let allowed_origins = std::env::var("WAVEFLOW_ALLOWED_ORIGINS")
             .unwrap_or_default()
             .split(',')
@@ -309,6 +375,8 @@ impl Config {
                 "WAVEFLOW_REFRESH_TOKEN_TTL_SECS must be greater than WAVEFLOW_ACCESS_TOKEN_TTL_SECS"
             );
         }
+        let refresh_token_ttl =
+            super::oidc::refresh_token_ttl_for_mode(auth_mode, Duration::from_secs(refresh_token_ttl_secs));
         let transcode_cache_dir = data_dir.join("transcode-cache");
         let canvas_dir = data_dir.join("canvas");
 
@@ -327,7 +395,7 @@ impl Config {
             sqlite_busy_timeout: Duration::from_millis(sqlite_busy_timeout_ms),
             access_token_ttl: Duration::from_secs(access_token_ttl_secs),
             stream_ticket_ttl: Duration::from_secs(stream_ticket_ttl_secs),
-            refresh_token_ttl: Duration::from_secs(refresh_token_ttl_secs),
+            refresh_token_ttl,
             api_token_ttl: (api_token_ttl_secs > 0)
                 .then(|| Duration::from_secs(api_token_ttl_secs)),
             scan_interval: (scan_interval_secs > 0)
@@ -366,6 +434,16 @@ impl Config {
             setup_token,
             migration_backups,
             pid,
+            auth_mode,
+            oidc_issuer,
+            oidc_client_id,
+            oidc_client_secret_file,
+            oidc_provider_name,
+            oidc_required_groups,
+            oidc_admin_group,
+            oidc_auto_provision,
+            oidc_state_ttl,
+            oidc_refresh_token_ttl,
         })
     }
 }

@@ -73,6 +73,10 @@ rand = "0.10"
 # unifies features across the graph, so OpenSSL would arrive beside rustls
 # rather than instead of it.
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+# OpenID Connect relying party: authorize against Authelia/LLDAP, verify
+# signatures with rustls, exchange codes for ID tokens. Default features pull
+# reqwest (already in the graph through waveflow-core) and rustls-tls.
+openidconnect = { version = "4", default-features = false, features = ["reqwest", "rustls-tls"] }
 # The update check compares the running version with the one a manifest
 # names (RFC-028), pre-releases included.
 semver = "1"

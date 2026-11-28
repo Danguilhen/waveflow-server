@@ -5,9 +5,9 @@ use std::{sync::Arc, time::Duration};
 
 use super::state::{canvas_body_limit, chunk_body_limit, negotiation_body_limit, AppState};
 use crate::{
-    auth::authentication, auth::security, auth::setup_token, library::link_roots, library::scanner,
-    media, quality, remote::enrichment, remote::lrclib, remote::scrobblers, services,
-    storage::database, storage::migration_backup, storage::sync, Config,
+    auth::authentication, auth::oidc, auth::security, auth::setup_token, library::link_roots,
+    library::scanner, media, quality, remote::enrichment, remote::lrclib, remote::scrobblers,
+    services, storage::database, storage::migration_backup, storage::sync, Config,
 };
 
 pub async fn initialize(config: &Config) -> anyhow::Result<AppState> {
@@ -58,6 +58,10 @@ async fn boot(db: database::Database, config: &Config) -> anyhow::Result<AppStat
         config,
         db.setup_required().await?,
     )?);
+    let http_client = reqwest::Client::builder()
+        .build()
+        .map_err(|error| anyhow::anyhow!("could not build OIDC HTTP client: {error}"))?;
+    let oidc = oidc::OidcClient::discover(config, &http_client).await?;
     let auth = authentication::AuthService::new(db.clone(), config);
     let scanner = scanner::ScanManager::new(
         db.clone(),
@@ -203,6 +207,8 @@ async fn boot(db: database::Database, config: &Config) -> anyhow::Result<AppStat
         trusted_proxies: config.trusted_proxies.clone().into(),
         subsonic_legacy_clients: config.subsonic_legacy_clients.clone().into(),
         setup,
+        oidc: oidc.map(Arc::new),
+        config: config.clone(),
     })
 }
 

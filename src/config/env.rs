@@ -6,14 +6,14 @@
 /// "Set to nothing" and "not set" are the same statement from an operator, and
 /// an `.env` file that keeps a commented-out key as `NAME=` is the ordinary way
 /// of making it.
-pub(super) fn read_trimmed_env(name: &str) -> Option<String> {
+pub(crate) fn read_trimmed_env(name: &str) -> Option<String> {
     std::env::var(name)
         .ok()
         .map(|value| value.trim().to_owned())
         .filter(|value| !value.is_empty())
 }
 
-pub(super) fn parse_env<T>(name: &str, default: &str) -> anyhow::Result<T>
+pub(crate) fn parse_env<T>(name: &str, default: &str) -> anyhow::Result<T>
 where
     T: std::str::FromStr,
     T::Err: std::fmt::Display,
@@ -31,7 +31,7 @@ where
 /// something else, and this one especially: `WAVEFLOW_SCROBBLE_ALLOW_PLAINTEXT`
 /// guards whether a personal token may cross a network in clear, so an operator
 /// who typed `True ` or `on` must be told, not quietly overruled.
-pub(super) fn parse_bool_env(name: &str, default: bool) -> anyhow::Result<bool> {
+pub(crate) fn parse_bool_env(name: &str, default: bool) -> anyhow::Result<bool> {
     parse_bool_value(name, std::env::var(name).ok().as_deref(), default)
 }
 
@@ -54,7 +54,7 @@ pub(super) fn parse_bool_value(
     }
 }
 
-pub(super) fn parse_positive_env<T>(name: &str, default: T) -> anyhow::Result<T>
+pub(crate) fn parse_positive_env<T>(name: &str, default: T) -> anyhow::Result<T>
 where
     T: std::str::FromStr + PartialOrd + Default + Copy + std::fmt::Display,
     T::Err: std::fmt::Display,

@@ -24,6 +24,9 @@ export const login: Record<keyof typeof en, TranslationValue> = {
   "login.wait": "Bitte warten…",
   "login.create": "Erstellen und anmelden",
   "login.signIn": "Anmelden",
+  "login.signInWithProvider": "Mit deinem Anbieter anmelden",
+  "login.oidcOnly": "Dieser Server akzeptiert nur Anmeldung über den Anbieter.",
+  "login.or": "Oder melde dich an mit deinem Anbieter:",
   "login.offline": {
     one: "Den {count} in diesem Browser gespeicherten Titel anhören",
     other: "Die {count} in diesem Browser gespeicherten Titel anhören",

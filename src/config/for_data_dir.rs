@@ -5,8 +5,8 @@ use std::{path::PathBuf, time::Duration};
 use super::pid::default_pid_specs;
 use super::scrobbling::test_destinations;
 use super::{
-    CanvasLimits, Config, LibraryEventRetention, LyricsSettings, MetadataSettings, PodcastSettings,
-    RemoteArtworkSettings, ScrobbleLimits, UploadLimits,
+    AuthMode, CanvasLimits, Config, LibraryEventRetention, LyricsSettings, MetadataSettings,
+    PodcastSettings, RemoteArtworkSettings, ScrobbleLimits, UploadLimits,
 };
 
 impl Config {
@@ -175,6 +175,17 @@ impl Config {
             // The real defaults, so the whole test suite exercises the specs
             // production runs under rather than a simplified stand-in.
             pid: default_pid_specs(),
+            // Local passwords only: tests that need OIDC set it themselves.
+            auth_mode: AuthMode::Local,
+            oidc_issuer: None,
+            oidc_client_id: None,
+            oidc_client_secret_file: None,
+            oidc_provider_name: "Sign in with Authelia".to_owned(),
+            oidc_required_groups: Vec::new(),
+            oidc_admin_group: "waveflow_admin".to_owned(),
+            oidc_auto_provision: true,
+            oidc_state_ttl: Duration::from_secs(5 * 60),
+            oidc_refresh_token_ttl: Duration::from_secs(24 * 60 * 60),
         }
     }
 }

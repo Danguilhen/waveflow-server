@@ -133,6 +133,74 @@ impl Database {
         .await?;
         row.map(account_from_row).transpose()
     }
+
+    /// Links an OIDC identity (issuer + subject) to an account row. Created
+    /// on first sign-in through a provider, or when a local account links its
+    /// identity afterwards. Returns the account id.
+    pub async fn link_identity(
+        &self,
+        issuer: &str,
+        subject: &str,
+        user_id: &Uuid,
+        username: &str,
+        email: Option<&str>,
+        preferred_username: Option<&str>,
+        now_ms: i64,
+    ) -> Result<Uuid, sqlx::Error> {
+        let _writer = self.writer_guard().await;
+        let mut tx = self.begin_write(&_writer).await?;
+        sqlx::query(
+            "INSERT INTO account_identity (issuer, subject, user_id, username, email, preferred_username, linked_at, updated_at) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?) \
+             ON CONFLICT (issuer, subject) DO UPDATE SET \
+               user_id = excluded.user_id, \
+               username = excluded.username, \
+               email = excluded.email, \
+               preferred_username = excluded.preferred_username, \
+               updated_at = excluded.updated_at",
+        )
+        .bind(issuer.to_lowercase())
+        .bind(subject)
+        .bind(user_id.to_string())
+        .bind(username)
+        .bind(email)
+        .bind(preferred_username)
+        .bind(now_ms)
+        .bind(now_ms)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(*user_id)
+    }
+
+    /// Finds the account linked to an OIDC identity, if any.
+    pub async fn account_by_identity(
+        &self,
+        issuer: &str,
+        subject: &str,
+    ) -> Result<Option<AccountRecord>, sqlx::Error> {
+        let row = sqlx::query(
+            "SELECT a.id, a.username, a.password_hash, a.role, a.disabled \
+             FROM account_identity i \
+             JOIN account a ON a.id = i.user_id \
+             WHERE i.issuer = ? COLLATE NOCASE AND i.subject = ? COLLATE NOCASE",
+        )
+        .bind(issuer.to_lowercase())
+        .bind(subject)
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(account_from_row).transpose()
+    }
+
+    /// Removes every OIDC identity row for a user (when an account is deleted
+    /// or its identities are unlinked).
+    pub async fn remove_identities_for_user(&self, user_id: Uuid) -> Result<(), sqlx::Error> {
+        sqlx::query("DELETE FROM account_identity WHERE user_id = ?")
+            .bind(user_id.to_string())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
 }
 
 fn account_from_row(row: sqlx::sqlite::SqliteRow) -> Result<AccountRecord, sqlx::Error> {

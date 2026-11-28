@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 
 import {
   ApiError,
+  authConfig,
   bootstrapAdmin,
   login,
   SETUP_TOKEN_REJECTED,
@@ -44,6 +45,10 @@ function OfflineLink() {
  * Sign-in, and first-run setup while the server has no account (RFC-019):
  * the setup token, filled from the URL fragment when a laptop server handed
  * it over, then the administrator's name and password.
+ *
+ * In `oidc` mode the local form is replaced by a single "Sign in with
+ * Authelia" button that sends the browser to the provider's authorization
+ * endpoint. In `hybrid` mode both are offered.
  */
 export function LoginPage() {
   const navigate = useNavigate();
@@ -54,9 +59,28 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [setup, setSetup] = useState(false);
+  const [authMode, setAuthMode] = useState<"local" | "hybrid" | "oidc">("local");
+  const [providerName, setProviderName] = useState<string | null>(null);
+  const [oidcLoginUrl, setOidcLoginUrl] = useState<string | null>(null);
 
   useEffect(() => {
     void setupRequired().then(setSetup, () => setSetup(false));
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    void authConfig()
+      .then((config) => {
+        if (live) {
+          setAuthMode(config.mode);
+          setProviderName(config.provider_name ?? null);
+          setOidcLoginUrl(config.oidc_login_url ?? null);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
   }, []);
 
   // The token a laptop server hands over in the fragment on its first start.
@@ -105,6 +129,10 @@ export function LoginPage() {
     }
   }
 
+  function signInWithProvider() {
+    if (oidcLoginUrl) window.location.assign(oidcLoginUrl);
+  }
+
   return (
     <main className="centered">
       <div className="login-shell">
@@ -116,52 +144,80 @@ export function LoginPage() {
         </section>
         <form className="card login-card" onSubmit={submit}>
           <span className="eyebrow">{t("login.server")}</span>
-          <h1>{setup ? t("login.createAdmin") : t("login.welcome")}</h1>
-          {setup ? <p className="muted">{t("login.setupDetail")}</p> : null}
-          {setup ? (
-            <label>
-              {t("login.setupToken")}
-              <input
-                value={setupToken}
-                onChange={(event) => setSetupToken(event.target.value)}
-                autoComplete="off"
-                spellCheck={false}
-                aria-describedby="setup-token-hint"
-                required
-              />
-              <span id="setup-token-hint" className="muted">
-                {t("login.setupTokenHint")}
-              </span>
-            </label>
-          ) : null}
-          <label>
-            {t("login.username")}
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              autoComplete="username"
-              required
-            />
-          </label>
-          <label>
-            {t("login.password")}
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              autoComplete={setup ? "new-password" : "current-password"}
-              minLength={setup ? 12 : undefined}
-              required
-            />
-          </label>
-          {error && <p className="error">{error}</p>}
-          <button type="submit" disabled={busy}>
-            {busy
-              ? t("login.wait")
-              : setup
-                ? t("login.create")
-                : t("login.signIn")}
-          </button>
+          {authMode === "oidc" && providerName && oidcLoginUrl ? (
+            <>
+              <h1>{t("login.signInWithProvider")}</h1>
+              <button
+                type="button"
+                onClick={signInWithProvider}
+                disabled={busy}
+              >
+                {providerName}
+              </button>
+              <p className="muted">{t("login.oidcOnly")}</p>
+            </>
+          ) : (
+            <>
+              <h1>{setup ? t("login.createAdmin") : t("login.welcome")}</h1>
+              {setup ? <p className="muted">{t("login.setupDetail")}</p> : null}
+              {setup ? (
+                <label>
+                  {t("login.setupToken")}
+                  <input
+                    value={setupToken}
+                    onChange={(event) => setSetupToken(event.target.value)}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-describedby="setup-token-hint"
+                    required
+                  />
+                  <span id="setup-token-hint" className="muted">
+                    {t("login.setupTokenHint")}
+                  </span>
+                </label>
+              ) : null}
+              {authMode === "hybrid" && providerName && oidcLoginUrl ? (
+                <>
+                  <p className="muted">{t("login.or")}</p>
+                  <button
+                    type="button"
+                    onClick={signInWithProvider}
+                    disabled={busy}
+                  >
+                    {providerName}
+                  </button>
+                </>
+              ) : null}
+              <label>
+                {t("login.username")}
+                <input
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  autoComplete="username"
+                  required
+                />
+              </label>
+              <label>
+                {t("login.password")}
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete={setup ? "new-password" : "current-password"}
+                  minLength={setup ? 12 : undefined}
+                  required
+                />
+              </label>
+              {error && <p className="error">{error}</p>}
+              <button type="submit" disabled={busy}>
+                {busy
+                  ? t("login.wait")
+                  : setup
+                    ? t("login.create")
+                    : t("login.signIn")}
+              </button>
+            </>
+          )}
         </form>
       </div>
       <OfflineLink />

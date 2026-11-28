@@ -4,9 +4,10 @@
 use std::sync::Arc;
 
 use crate::{
-    auth::authentication, auth::security, auth::setup_token, config, library::scanner, media,
-    services, storage::database, storage::sync,
+    auth::authentication, auth::oidc, auth::security, auth::setup_token, config, library::scanner,
+    media, services, storage::database, storage::sync,
 };
+use config::Config;
 
 #[derive(Clone)]
 pub struct AppState {
@@ -49,6 +50,12 @@ pub struct AppState {
     /// The one-time token first-run setup asks for while no account exists
     /// (RFC-019 decision 1).
     pub setup: Arc<setup_token::SetupGate>,
+    /// The OpenID Connect relying party client, `None` unless
+    /// `WAVEFLOW_AUTH_MODE=oidc`.
+    pub oidc: Option<Arc<oidc::OidcClient>>,
+    /// The configuration this instance was built from, so handlers can read
+    /// `auth_mode` and related settings without another lookup.
+    pub config: Config,
 }
 
 /// Roughly one offer's worth of JSON — a sixty-four character hash, a size, a

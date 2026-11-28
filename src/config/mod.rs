@@ -3,6 +3,23 @@
 //! Environment access is centralised here so domain and repository code stay
 //! deterministic and testable.
 
+/// How people sign in: local passwords only, local passwords plus an
+/// external provider button, or the external provider only.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Default, serde::Deserialize, serde::Serialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum AuthMode {
+    /// Username and password only, as shipped.
+    #[default]
+    Local,
+    /// Username and password plus the provider's sign-in button.
+    Hybrid,
+    /// The provider is the only way in. Local login, setup and local account
+    /// creation are refused everywhere.
+    Oidc,
+}
+
 mod access;
 mod env;
 mod for_data_dir;
@@ -10,6 +27,7 @@ mod from_env;
 mod laptop;
 mod limits;
 mod metadata;
+mod oidc;
 mod pid;
 mod podcasts;
 mod scrobbling;
@@ -315,6 +333,37 @@ pub struct Config {
     /// schedules a full rescan rather than serving a catalogue keyed under a
     /// rule it no longer follows.
     pub pid: crate::library::pid::PidSpecs,
+
+    /// How people sign in: `local` (password only), `hybrid` (password plus
+    /// the provider button), or `oidc` (provider only; local login is refused
+    /// everywhere). `WAVEFLOW_AUTH_MODE`, `local` by default.
+    pub auth_mode: AuthMode,
+    /// The OpenID Connect provider's issuer URL, as advertised by its
+    /// discovery document. `WAVEFLOW_OIDC_ISSUER`.
+    pub oidc_issuer: Option<String>,
+    /// The client id this server presents to the provider. `WAVEFLOW_OIDC_CLIENT_ID`.
+    pub oidc_client_id: Option<String>,
+    /// The client secret the provider issued to this server. Read from a file
+    /// at boot, never held in `Environment=`. `WAVEFLOW_OIDC_CLIENT_SECRET_FILE`.
+    pub oidc_client_secret_file: Option<PathBuf>,
+    /// The label on the sign-in button. `WAVEFLOW_OIDC_PROVIDER_NAME`,
+    /// `"Sign in with Authelia"` by default.
+    pub oidc_provider_name: String,
+    /// LLDAP/Authelia groups a person must belong to (one of) to be admitted.
+    /// Empty accepts everyone the provider lets through. `WAVEFLOW_OIDC_REQUIRED_GROUPS`.
+    pub oidc_required_groups: Vec<String>,
+    /// The group whose members are administrators. `WAVEFLOW_OIDC_ADMIN_GROUP`,
+    /// `"waveflow_admin"` by default.
+    pub oidc_admin_group: String,
+    /// Whether a first sign-in creates an account at once. `WAVEFLOW_OIDC_AUTO_PROVISION`,
+    /// `true` by default; `false` makes unknown identities wait for an admin.
+    pub oidc_auto_provision: bool,
+    /// How long the sign-in state/nonce is valid. `WAVEFLOW_OIDC_STATE_TTL_SECS`,
+    /// five minutes by default.
+    pub oidc_state_ttl: Duration,
+    /// How long a session issued through OIDC may live before refreshing.
+    /// `WAVEFLOW_OIDC_REFRESH_TOKEN_TTL_SECS`, twenty-four hours by default.
+    pub oidc_refresh_token_ttl: Duration,
 }
 
 impl std::fmt::Debug for Config {
@@ -374,6 +423,26 @@ impl std::fmt::Debug for Config {
             )
             .field("migration_backups", &self.migration_backups)
             .field("pid", &self.pid)
+            .field("auth_mode", &self.auth_mode)
+            // Whether it is set, never what it is.
+            .field(
+                "oidc_issuer",
+                &self.oidc_issuer.as_ref().map(|_| "<redacted>"),
+            )
+            .field(
+                "oidc_client_id",
+                &self.oidc_client_id.as_ref().map(|_| "<redacted>"),
+            )
+            .field(
+                "oidc_client_secret_file",
+                &self.oidc_client_secret_file.as_ref().map(|_| "<redacted>"),
+            )
+            .field("oidc_provider_name", &self.oidc_provider_name)
+            .field("oidc_required_groups", &self.oidc_required_groups)
+            .field("oidc_admin_group", &self.oidc_admin_group)
+            .field("oidc_auto_provision", &self.oidc_auto_provision)
+            .field("oidc_state_ttl", &self.oidc_state_ttl)
+            .field("oidc_refresh_token_ttl", &self.oidc_refresh_token_ttl)
             .finish()
     }
 }
