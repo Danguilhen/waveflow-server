@@ -62,6 +62,22 @@ async fn offering_fixture() -> Jobs {
 }
 
 #[tokio::test]
+async fn capabilities_carry_the_default_acquisition_quality() {
+    let fx = jobs_fixture().await;
+    let answer = send_json(
+        &fx.router,
+        "GET",
+        "/api/v2/capabilities",
+        &fx.listener,
+        None,
+    )
+    .await
+    .assert_status(StatusCode::OK)
+    .await;
+    assert_eq!(answer["default_quality"], "opus-160");
+}
+
+#[tokio::test]
 async fn a_member_learns_what_a_library_takes_and_who_would_fetch_it() {
     let fx = offering_fixture().await;
     let release = serde_json::json!([{ "kind": "acquire.release", "worker_online": true }]);

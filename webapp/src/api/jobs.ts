@@ -47,6 +47,16 @@ export type JobState =
   | "expired"
   | "merged";
 
+/** What an acquired release becomes, chosen by its approver. */
+export type AcquisitionQuality = "source" | "flac" | "mp3-320" | "opus-160";
+
+export const ACQUISITION_QUALITIES: AcquisitionQuality[] = [
+  "source",
+  "flac",
+  "mp3-320",
+  "opus-160",
+];
+
 /** One track of an edition, as MusicBrainz lists it. */
 export type ReleaseTrack = {
   track_mbid: string;
@@ -95,8 +105,13 @@ export type Job = {
   state: JobState | (string & {});
   release_group_mbid: string | null;
   release_mbid: string | null;
-  /** For a release, `{ release }` once its edition is frozen. */
-  payload: { release?: ReleaseEdition } | null;
+  /** For a release, `{ release, quality }` once its edition is frozen. */
+  payload: {
+    release?: ReleaseEdition;
+    quality?: AcquisitionQuality;
+  } | null;
+  /** What the release becomes, frozen with its edition at approval. */
+  quality: AcquisitionQuality | null;
   attempts: number;
   /** The worker holding the job's attempt. */
   worker: { id: string; name: string } | null;
@@ -195,10 +210,14 @@ export const approveLibraryJob = (
   libraryId: string,
   jobId: string,
   releaseMbid?: string,
+  quality?: AcquisitionQuality,
 ) =>
   call<Job>(`${job(libraryId, jobId)}/approve`, {
     method: "POST",
-    body: JSON.stringify(releaseMbid ? { release_mbid: releaseMbid } : {}),
+    body: JSON.stringify({
+      ...(releaseMbid ? { release_mbid: releaseMbid } : {}),
+      ...(quality ? { quality } : {}),
+    }),
   });
 
 /** Ends a job no worker holds yet. */

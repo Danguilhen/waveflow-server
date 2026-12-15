@@ -13,6 +13,7 @@ import { requestIsLive } from "../../lib/catalogue-records";
 import {
   ERROR_LABEL,
   PHASE_LABEL,
+  QUALITY_LABEL,
   REQUEST_STATE_LABEL,
   requestTone,
 } from "../../lib/job-labels";
@@ -124,7 +125,18 @@ function RequestRow({
   const live = requestIsLive(request);
   const stateLabel = REQUEST_STATE_LABEL[job.state];
   const phase = job.phase ? PHASE_LABEL[job.phase] : undefined;
+  const quality = job.quality ? QUALITY_LABEL[job.quality] : undefined;
   const errorLabel = job.error_code ? ERROR_LABEL[job.error_code] : undefined;
+  const progress =
+    live &&
+    job.progress_bytes !== null &&
+    job.progress_total !== null &&
+    job.progress_total > 0
+      ? {
+          value: Math.min(job.progress_bytes, job.progress_total),
+          max: job.progress_total,
+        }
+      : null;
   const when = new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(
     request.created_at,
   );
@@ -146,8 +158,20 @@ function RequestRow({
             {t("requests.yourNote", { note: request.note })}
           </small>
         ) : null}
+        {quality ? (
+          <small className="muted">
+            {t("jobs.quality.chosen", { quality: t(quality) })}
+          </small>
+        ) : null}
         {live && job.phase ? (
           <small className="muted">{phase ? t(phase) : job.phase}</small>
+        ) : null}
+        {progress ? (
+          <progress
+            value={progress.value}
+            max={progress.max}
+            aria-label={t("jobs.progress", { title: request.title })}
+          />
         ) : null}
         {/* What a job went on to do for the others who asked is not a
             withdrawn request's to say. */}

@@ -51,6 +51,14 @@ export const jobs: Record<keyof typeof en, TranslationValue> = {
   "jobs.phase.downloading": "download",
   "jobs.phase.converting": "conversione",
   "jobs.phase.delivering": "consegna",
+  "jobs.quality.label": "Qualità",
+  "jobs.quality.hint":
+    "Ciò che il worker proverà a consegnare. È selezionato il valore predefinito dell’installazione, a meno che tu non lo cambi.",
+  "jobs.quality.source": "Formato originale",
+  "jobs.quality.flac": "FLAC (senza perdita)",
+  "jobs.quality.mp3": "MP3 320 kbps",
+  "jobs.quality.opus": "Opus 160 kbps",
+  "jobs.quality.chosen": "Qualità: {quality}",
   "jobs.blocked.finalPathTaken":
     "Un altro file ha già il nome che uno dei suoi file dovrebbe prendere.",
   "jobs.blocked.fileMissing": "Uno dei suoi file non c’è più.",

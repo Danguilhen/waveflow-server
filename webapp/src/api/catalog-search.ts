@@ -1,4 +1,12 @@
-import { call } from "./client";
+import { serverUrl } from "./base";
+import {
+  ApiError,
+  call,
+  forgetOnSessionChange,
+  renewFor,
+  session,
+  sessionGeneration,
+} from "./client";
 import type { ReleaseTrack } from "./jobs";
 
 // The catalogue search (RFC-033): MusicBrainz, asked by the server. One
@@ -83,4 +91,79 @@ export function pastedRelease(text: string): string | null {
     "i",
   ).exec(pasted);
   return page?.[1]?.toLowerCase() ?? null;
+}
+
+const coverUrls = new Map<string, Promise<string | null>>();
+const settledCoverUrls = new Map<string, string | null>();
+
+function clearCoverUrls(): void {
+  for (const pending of coverUrls.values()) {
+    void pending.then((url) => url && URL.revokeObjectURL(url));
+  }
+  coverUrls.clear();
+  settledCoverUrls.clear();
+}
+
+forgetOnSessionChange(clearCoverUrls);
+
+/** A catalogue cover already held in memory, readable without awaiting. */
+export function cachedCatalogueCoverUrl(
+  releaseGroupMbid: string | null,
+): string | null {
+  return releaseGroupMbid
+    ? (settledCoverUrls.get(releaseGroupMbid) ?? null)
+    : null;
+}
+
+async function loadCatalogueCoverUrl(
+  releaseGroupMbid: string,
+  retry = true,
+): Promise<string | null> {
+  const headers = new Headers();
+  if (session) headers.set("authorization", `Bearer ${session.access_token}`);
+  const generation = sessionGeneration;
+  const response = await fetch(
+    serverUrl(
+      `/api/v2/catalog-search/release-groups/${encodeURIComponent(releaseGroupMbid)}/cover`,
+    ),
+    { headers },
+  );
+  if (response.status === 401 && retry && (await renewFor(generation))) {
+    return loadCatalogueCoverUrl(releaseGroupMbid, false);
+  }
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new ApiError(
+      response.status,
+      `GET /api/v2/catalog-search/release-groups/${releaseGroupMbid}/cover`,
+    );
+  }
+  return URL.createObjectURL(await response.blob());
+}
+
+/** The cover of a MusicBrainz release group, fetched through the server. */
+export function catalogueCoverUrl(
+  releaseGroupMbid: string | null,
+): Promise<string | null> {
+  if (!releaseGroupMbid) return Promise.resolve(null);
+  const cached = coverUrls.get(releaseGroupMbid);
+  if (cached) return cached;
+  const pending: Promise<string | null> = loadCatalogueCoverUrl(
+    releaseGroupMbid,
+  ).then(
+    (url) => {
+      if (coverUrls.get(releaseGroupMbid) === pending) {
+        settledCoverUrls.set(releaseGroupMbid, url);
+      }
+      return url;
+    },
+    () => {
+      if (coverUrls.get(releaseGroupMbid) === pending) {
+        coverUrls.delete(releaseGroupMbid);
+      }
+      return null;
+    },
+  );
+  coverUrls.set(releaseGroupMbid, pending);
+  return pending;
 }

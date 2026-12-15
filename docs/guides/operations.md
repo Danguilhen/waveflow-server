@@ -1165,6 +1165,7 @@ which stops the old one at once, as disabling or deleting the worker does.
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `WAVEFLOW_WORKERS` | `false` | Mounts the routes a worker calls. Off, no worker can connect; the registry is still kept, so workers can be registered beforehand |
+| `WAVEFLOW_ACQUISITION_QUALITY` | `opus-160` | What an approved release becomes when its approver chooses no quality: `source`, `flac`, `mp3-320` or `opus-160`. The approver may override it for one job |
 
 **What it grants.** Nothing by itself. The registry shows the software each
 worker runs, the capabilities it declared that the server recognises, and when
@@ -1223,10 +1224,13 @@ reads as offline until it calls again, which a waiting one does within thirty
 seconds; the page asks again every minute.
 
 **Approving reads MusicBrainz.** Approving a job that fetches a record names
-its edition, and the server reads that edition from MusicBrainz to check it
-belongs to the record asked for and to freeze its tracklist; with workers on,
-the MusicBrainz client is built whatever `WAVEFLOW_MUSICBRAINZ` says. If
-MusicBrainz cannot be reached, the approval says so and the job waits.
+its edition and its quality, and the server reads that edition from
+MusicBrainz to check it belongs to the record asked for and to freeze its
+tracklist; the chosen quality (`opus-160` unless the approver picks another,
+or `WAVEFLOW_ACQUISITION_QUALITY` changes the default) is frozen with it. With
+workers on, the MusicBrainz client is built whatever
+`WAVEFLOW_MUSICBRAINZ` says. If MusicBrainz cannot be reached, the approval
+says so and the job waits.
 
 **So does choosing the edition.** The list an approver chooses from is a
 search of MusicBrainz by the title and artist the request gave, kept to the

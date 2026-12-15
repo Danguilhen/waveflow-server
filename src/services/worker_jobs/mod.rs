@@ -88,6 +88,7 @@ mod automatic;
 mod catalogue;
 pub(in crate::services) use automatic::Unanswered;
 mod claim;
+mod covers;
 mod decisions;
 mod delivery;
 mod edition;
@@ -103,6 +104,8 @@ pub use catalogue::{
 };
 pub(in crate::services) use catalogue::{CatalogueQuestion, CatalogueSearches};
 pub use claim::{HeartbeatAnswer, JobProgress, JobReport, ReportAnswer, WorkerJob, CLAIM_WAIT_MAX};
+pub use covers::CatalogueCover;
+pub(in crate::services) use covers::CatalogueCovers;
 pub use decisions::{JobDetail, JobEvent, JobPage, JobRequest, JobSummary, JobWorker};
 pub(in crate::services) use delivery::{reserved_uploads, DeliveryCleanup};
 pub use delivery::{

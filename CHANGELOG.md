@@ -264,6 +264,7 @@ guide the routes.
 
 ### Added
 
+HEAD
 - **A podcast is found in a directory, and any account may subscribe to it**
   (RFC-034, #498; the server's half, the web client's Discover tab follows).
   With `WAVEFLOW_PODCASTS` on, `GET /api/v2/podcasts/directory/search` and
@@ -328,6 +329,25 @@ guide the routes.
   when the length is unknown, and says of an episode behind another that it
   is waiting.
 
+- **An approver chooses what an acquired release becomes.** Approving a
+  release job may name `quality` — `source`, `flac`, `mp3-320` or `opus-160`
+  — and the chosen value is frozen into the job payload for its worker. The
+  deployment's `WAVEFLOW_ACQUISITION_QUALITY` (default `opus-160`) applies
+  when the approval omits it; only an approver chooses it, and a request or a
+  job joining an already-queued one follows that job's quality. Jobs and
+  member requests expose `quality`, and `GET /api/v2/capabilities` names the
+  default.
+- **Catalogue search shows record covers.** `GET
+  /api/v2/catalog-search/release-groups/{release_group_mbid}/cover` fetches
+  the Cover Art Archive's 500-pixel front cover through the server, following
+  redirects only to `coverartarchive.org` and `archive.org` over https and
+  sharing the MusicBrainz pacer. The answer is cached in memory for a bounded
+  time, the same readers as catalogue search may ask, and the web client
+  fetches it with its session bearer for record cards and request dialogs.
+- **A member sees a request's chosen quality and live progress.** `GET
+  /api/v2/requests` now carries the job's `quality`, `progress_bytes` and
+  `progress_total`; *My requests* shows the quality and a progress bar while
+  an attempt runs.
 - **A library's requests are decided in the web client** (RFC-033, the first
   half of its fourth step). Maintenance gains a section, Requests, for a
   library's owners and managers: whether records can be asked for and whether

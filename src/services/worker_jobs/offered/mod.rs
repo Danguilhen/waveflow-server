@@ -31,6 +31,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{parse_id, OFFERED_JOB_KINDS};
+use crate::config::AcquisitionQuality;
 use crate::services::{now_ms, DomainServices, ServiceError};
 
 /// How long after a worker was last heard it still counts as online. A
@@ -67,6 +68,9 @@ pub struct RequestCapabilities {
     /// Every library the caller belongs to, the ones that offer nothing
     /// included.
     pub libraries: Vec<LibraryRequestKinds>,
+    /// What an approval chooses when it does not override the deployment's
+    /// quality.
+    pub default_quality: AcquisitionQuality,
 }
 
 /// The job kinds a member may ask one library for.
@@ -96,6 +100,7 @@ impl DomainServices {
         &self,
         user_id: Uuid,
         workers_on: bool,
+        default_quality: AcquisitionQuality,
     ) -> Result<RequestCapabilities, ServiceError> {
         let rows = sqlx::query(concat!(
             "SELECT m.library_id, p.kind, w.id AS worker_id \
@@ -151,7 +156,10 @@ impl DomainServices {
                 }),
             }
         }
-        Ok(RequestCapabilities { libraries })
+        Ok(RequestCapabilities {
+            libraries,
+            default_quality,
+        })
     }
 }
 

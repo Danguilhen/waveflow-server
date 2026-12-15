@@ -69,6 +69,10 @@ pub struct RequestListQuery {
 pub struct ApproveJobRequest {
     #[serde(default)]
     pub release_mbid: Option<Uuid>,
+    /// What the acquired release becomes. Omitted, the deployment's default
+    /// applies; the approver may override it for this job.
+    #[serde(default)]
+    pub quality: Option<crate::config::AcquisitionQuality>,
 }
 
 /// A claim.
@@ -243,7 +247,13 @@ pub async fn approve_library_job(
 ) -> Result<Json<JobSummary>, ApiError> {
     state
         .services
-        .approve_job(user.id, library_id, job_id, request.release_mbid)
+        .approve_job(
+            user.id,
+            library_id,
+            job_id,
+            request.release_mbid,
+            request.quality,
+        )
         .await
         .map(Json)
         .map_err(job_error)
@@ -345,7 +355,11 @@ pub async fn get_capabilities(
     let user = authenticated(&state, &headers, Access::Read).await?;
     state
         .services
-        .request_capabilities(user.id, settings.enabled)
+        .request_capabilities(
+            user.id,
+            settings.enabled,
+            settings.default_acquisition_quality,
+        )
         .await
         .map(Json)
         .map_err(service_error)
@@ -636,6 +650,10 @@ pub fn catalogue_search_router(state: AppState, ordinary: std::time::Duration) -
         .route(
             "/api/v2/catalog-search/releases/{release_mbid}",
             get(super::get_catalogue_release),
+        )
+        .route(
+            "/api/v2/catalog-search/release-groups/{release_group_mbid}/cover",
+            get(super::get_catalogue_cover),
         )
         .layer(tower_http::timeout::TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,

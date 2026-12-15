@@ -220,6 +220,7 @@ For the workers, nothing else runs at boot, at scan time or on a timer.
 | --- | --- | --- |
 | `musicbrainz.org` | `GET /ws/2/release/{mbid}` | The MusicBrainz identifier of the edition approved or looked at, and the fields asked for with it |
 | `musicbrainz.org` | `GET /ws/2/release?query=…` | The title and the artist searched for: what the person typed, or what the request being approved gave. Sent a second time as loose words when the exact phrase finds nothing |
+| `coverartarchive.org`, `archive.org` | `GET /release-group/{mbid}/front-500` | The release-group identifier whose card or dialog is showing a cover; redirects stay on those two domains over https |
 
 A search is the one place where words a person typed leave the server. They
 go to MusicBrainz as a query and nowhere else, and the server keeps no record
@@ -235,7 +236,8 @@ frozen into the job, where the worker reads it.
 
 **Pacing.** One request every 1.1 seconds at most, for the whole instance, as
 MusicBrainz asks; each bounded by `WAVEFLOW_MUSICBRAINZ_REQUEST_TIMEOUT_SECS`
-(15).
+(15). Cover fetches share the same pacer and keep a bounded in-memory cache;
+a cover a person never looks at is never requested.
 
 ## Completing a library's albums: MusicBrainz
 

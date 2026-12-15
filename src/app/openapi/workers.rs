@@ -6,7 +6,7 @@
 
 use utoipa::OpenApi;
 
-use crate::{api, services, storage::database};
+use crate::{api, config, services, storage::database};
 
 #[derive(OpenApi)]
 #[openapi(
@@ -31,6 +31,7 @@ use crate::{api, services, storage::database};
         api::abandon_library_job_publication,
         api::search_catalogue_releases,
         api::get_catalogue_release,
+        api::get_catalogue_cover,
         api::get_capabilities,
         api::create_request,
         api::list_requests,
@@ -68,6 +69,7 @@ use crate::{api, services, storage::database};
         services::WorkerRequestView,
         services::ReleaseEdition,
         services::ReleaseTrack,
+        config::AcquisitionQuality,
         services::WorkerJob,
         services::JobProgress,
         services::JobReport,

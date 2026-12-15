@@ -7,6 +7,7 @@ use sqlx::{Row, SqliteConnection};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+pub(crate) use crate::config::AcquisitionQuality;
 use crate::{
     auth::authentication::now_ms,
     auth::security::{self, EncryptedSecret, SecretBox},
@@ -86,12 +87,20 @@ pub struct DomainServices {
     publications: Arc<worker_jobs::Publications>,
     /// The catalogue searches under way, one at a time for an account.
     catalogue_searches: Arc<worker_jobs::CatalogueSearches>,
+    /// Remote catalogue covers already fetched, in memory for a bounded time.
+    catalogue_covers: Arc<worker_jobs::CatalogueCovers>,
+    /// The Cover Art Archive client. Production by default; a test points it
+    /// at a listener of its own.
+    coverart: Arc<std::sync::RwLock<crate::remote::coverart::CoverArtArchive>>,
     /// When each worker last called, for the clients that ask whether one is
     /// online (RFC-033 decision 9).
     workers_heard: Arc<worker_jobs::WorkersHeard>,
     /// The approvals libraries under the `auto` policy make on their own
     /// (RFC-033 decision 4): one pass at a time.
     automatic_approvals: Arc<tokio::sync::Mutex<worker_jobs::Unanswered>>,
+    /// External-worker settings: the default quality an approval freezes when
+    /// it does not choose another.
+    workers: crate::config::WorkerSettings,
     scrobbling: crate::config::ScrobbleLimits,
     /// The destinations this process knows how to reach.
     ///
@@ -398,8 +407,8 @@ pub use statistics::{
 pub use transcoding_profiles::{TranscodingProfileItem, TranscodingProfiles};
 pub use update_check::UpdateStatus;
 pub use worker_jobs::{
-    CatalogueEdition, CatalogueQuery, CatalogueRelease, CatalogueReleaseGroup, CatalogueReleases,
-    CATALOGUE_SEARCH_BUDGET, CATALOGUE_SEARCH_MAX,
+    CatalogueCover, CatalogueEdition, CatalogueQuery, CatalogueRelease, CatalogueReleaseGroup,
+    CatalogueReleases, CATALOGUE_SEARCH_BUDGET, CATALOGUE_SEARCH_MAX,
 };
 pub use worker_jobs::{
     DeliveredFile, DeliveryDecision, DeliveryOffers, DeliverySession, DeliveryVerdict,
@@ -451,8 +460,13 @@ impl DomainServices {
             delivery_cleanup: Arc::default(),
             publications: Arc::default(),
             catalogue_searches: Arc::default(),
+            catalogue_covers: Arc::default(),
+            coverart: Arc::new(std::sync::RwLock::new(
+                crate::remote::coverart::CoverArtArchive::production(),
+            )),
             workers_heard: Arc::default(),
             automatic_approvals: Arc::default(),
+            workers: config.workers,
             scrobbling: config.scrobbling,
             scrobble_targets: Arc::new(dashmap::DashMap::new()),
             provider_roles: config

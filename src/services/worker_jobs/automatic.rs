@@ -158,6 +158,7 @@ impl DomainServices {
                 let payload = serde_json::json!({
                     "release_group_mbid": group,
                     "release": edition,
+                    "quality": self.workers.default_acquisition_quality,
                 });
                 sqlx::query(
                     "UPDATE worker_job SET state = 'queued', payload_json = ?, decided_at = ?, \
@@ -176,7 +177,11 @@ impl DomainServices {
                     job_id,
                     "approved",
                     JobActor::default(),
-                    serde_json::json!({ "release_mbid": release, "policy": "auto" }),
+                    serde_json::json!({
+                        "release_mbid": release,
+                        "policy": "auto",
+                        "quality": self.workers.default_acquisition_quality,
+                    }),
                     now,
                 )
                 .await?;
@@ -220,7 +225,14 @@ impl DomainServices {
         })
         .bind(job_id.to_string())
         .bind(now)
-        .bind(serde_json::json!({ "library_id": library_id, "policy": "auto" }).to_string())
+        .bind(
+            serde_json::json!({
+                "library_id": library_id,
+                "policy": "auto",
+                "quality": self.workers.default_acquisition_quality,
+            })
+            .to_string(),
+        )
         .execute(&mut *tx)
         .await?;
         tx.commit().await?;

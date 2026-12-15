@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, REQUEST_NOTE_MAX, requestRecord } from "../../api";
 import type { CatalogueRecord } from "../../lib/catalogue-records";
 import { type TranslationKey, useI18n } from "../../state/i18n";
+import { CatalogueCover } from "./catalogue-cover";
 
 /** What the server said when a request was not taken. */
 function refusal(cause: unknown): TranslationKey {
@@ -154,11 +155,18 @@ export function RequestDialog({
         if (!inside) node.close();
       }}
     >
-      <header>
-        <h2 id={titleId}>
-          {t("requests.dialogTitle", { title: record.title })}
-        </h2>
-        <p className="muted">{recordLine(record)}</p>
+      <header className="request-dialog-head">
+        <CatalogueCover
+          releaseGroupMbid={record.releaseGroup}
+          title={record.title}
+          className="request-dialog-cover"
+        />
+        <div>
+          <h2 id={titleId}>
+            {t("requests.dialogTitle", { title: record.title })}
+          </h2>
+          <p className="muted">{recordLine(record)}</p>
+        </div>
       </header>
       <div className="request-note">
         <label htmlFor={noteId}>{t("requests.note")}</label>

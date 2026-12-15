@@ -1,5 +1,5 @@
 import { call } from "./client";
-import type { JobDelivery, JobState } from "./jobs";
+import type { AcquisitionQuality, JobDelivery, JobState } from "./jobs";
 
 // What a member asks a library for (RFC-033), as the member sees it: where
 // asking is offered, the asking itself, and what became of each request.
@@ -21,6 +21,7 @@ export type RequestableKind = {
 /** What the caller may ask for, in every library they belong to. */
 export type RequestCapabilities = {
   libraries: { library_id: string; job_kinds: RequestableKind[] }[];
+  default_quality: AcquisitionQuality;
 };
 
 /** The kind that fetches a record: the one this release of the server does. */
@@ -38,8 +39,13 @@ export type RequestJob = {
   state: JobState | (string & {});
   /** The edition frozen at approval, once there is one. */
   release_mbid: string | null;
+  /** The quality frozen at approval, once there is one. */
+  quality: AcquisitionQuality | null;
   /** What the worker last said it was doing. */
   phase: string | null;
+  /** How far the current attempt is, when it reported a total. */
+  progress_bytes: number | null;
+  progress_total: number | null;
   error_code: string | null;
   /** What was delivered of the edition, once the worker said. */
   delivery: JobDelivery | null;

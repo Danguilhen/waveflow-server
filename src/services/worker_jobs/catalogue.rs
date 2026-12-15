@@ -301,7 +301,7 @@ impl DomainServices {
 
     /// Refuses, as a route that is not there, an account that could neither
     /// ask for a release nor decide a job in any library.
-    async fn require_catalogue_reader(&self, user_id: Uuid) -> Result<(), ServiceError> {
+    pub(super) async fn require_catalogue_reader(&self, user_id: Uuid) -> Result<(), ServiceError> {
         let may: i64 = sqlx::query_scalar(
             "SELECT EXISTS( \
                SELECT 1 FROM library_member m JOIN account a ON a.id = m.user_id \

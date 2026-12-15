@@ -63,6 +63,9 @@ pub struct FetchPolicy {
     pub allow_http: bool,
     /// The whole request, redirects included.
     pub timeout: Duration,
+    /// When set, every hop's host must name one of these domains or a
+    /// subdomain of one of them.
+    pub allowed_hosts: Option<&'static [&'static str]>,
 }
 
 /// Why a fetch did not produce a body. Carries nothing from the address or
@@ -185,6 +188,19 @@ pub async fn open_among(
             || !current.host_str().is_some_and(admits)
         {
             return Err(FetchError::Destination);
+        }
+        if let Some(hosts) = policy.allowed_hosts {
+            let host = current
+                .host_str()
+                .map(str::to_ascii_lowercase)
+                .unwrap_or_default();
+            let allowed = hosts.iter().any(|domain| {
+                let domain = domain.to_ascii_lowercase();
+                host == domain || host.ends_with(&format!(".{domain}"))
+            });
+            if !allowed {
+                return Err(FetchError::Destination);
+            }
         }
         let pinned = resolve(&current, policy.addresses).await?;
         // Plain http reaches loopback only, whatever the switch says, while the

@@ -35,7 +35,7 @@ pub use scrobbling::{
     DEFAULT_SCROBBLE_MAX_ATTEMPTS,
 };
 pub use update_check::{UpdateCheckPolicy, UpdateCheckSettings, DEFAULT_UPDATE_URL};
-pub use workers::WorkerSettings;
+pub use workers::{AcquisitionQuality, WorkerSettings};
 
 use std::{net::SocketAddr, path::PathBuf, time::Duration};
 

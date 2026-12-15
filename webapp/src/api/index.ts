@@ -83,6 +83,8 @@ export type {
   CatalogueSearch,
 } from "./catalog-search";
 export {
+  cachedCatalogueCoverUrl,
+  catalogueCoverUrl,
   getCatalogueRelease,
   pastedRelease,
   searchCatalogueReleases,
@@ -174,6 +176,7 @@ export {
   updateFolder,
 } from "./folders";
 export type {
+  AcquisitionQuality,
   Job,
   JobDelivery,
   JobPage,
@@ -186,6 +189,7 @@ export type {
   ReleaseTrack,
 } from "./jobs";
 export {
+  ACQUISITION_QUALITIES,
   abandonJobPublication,
   approveLibraryJob,
   cancelLibraryJob,

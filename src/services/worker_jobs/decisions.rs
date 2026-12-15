@@ -39,6 +39,9 @@ pub struct JobSummary {
     /// What the worker reads, frozen at approval; `null` before.
     #[schema(value_type = Option<Object>)]
     pub payload: Option<serde_json::Value>,
+    /// What an acquired release becomes, frozen at approval with its edition.
+    /// `null` before approval.
+    pub quality: Option<AcquisitionQuality>,
     pub attempts: i64,
     pub worker: Option<JobWorker>,
     pub phase: Option<String>,
@@ -194,7 +197,9 @@ impl DomainServices {
         library_id: Uuid,
         job_id: Uuid,
         release_mbid: Option<Uuid>,
+        quality: Option<AcquisitionQuality>,
     ) -> Result<JobSummary, JobError> {
+        let quality = quality.unwrap_or(self.workers.default_acquisition_quality);
         // What to ask MusicBrainz, decided before the gate: the network is not
         // waited on while every writer of the process waits behind it. All of
         // it is read again under the gate before anything is written.
@@ -232,6 +237,7 @@ impl DomainServices {
                     into,
                     Some(group),
                     &edition,
+                    quality,
                     now,
                 )
                 .await?;
@@ -243,6 +249,7 @@ impl DomainServices {
         let payload = serde_json::json!({
             "release_group_mbid": group,
             "release": edition,
+            "quality": quality,
         });
         let updated = sqlx::query(
             "UPDATE worker_job SET state = 'queued', subject = ?, release_mbid = ?, \
@@ -272,7 +279,7 @@ impl DomainServices {
             job_id,
             "approved",
             JobActor::account(actor_id),
-            serde_json::json!({ "release_mbid": edition.release_mbid }),
+            serde_json::json!({ "release_mbid": edition.release_mbid, "quality": quality }),
             now,
         )
         .await?;
@@ -281,7 +288,7 @@ impl DomainServices {
             actor_id,
             "worker_job.approved",
             job_id,
-            serde_json::json!({ "library_id": library_id }),
+            serde_json::json!({ "library_id": library_id, "quality": quality }),
             now,
         )
         .await?;
@@ -427,6 +434,7 @@ async fn merge_job(
     into: Uuid,
     group: Option<Uuid>,
     edition: &ReleaseEdition,
+    quality: AcquisitionQuality,
     now: i64,
 ) -> Result<JobSummary, ServiceError> {
     let target = sqlx::query("SELECT state, release_group_mbid FROM worker_job WHERE id = ?")
@@ -443,6 +451,7 @@ async fn merge_job(
         let payload = serde_json::json!({
             "release_group_mbid": target_group,
             "release": edition,
+            "quality": quality,
         });
         sqlx::query(
             "UPDATE worker_job SET state = 'queued', payload_json = ?, decided_by = ?, \
@@ -462,7 +471,7 @@ async fn merge_job(
             into,
             "approved",
             JobActor::account(actor_id),
-            serde_json::json!({ "release_mbid": edition.release_mbid }),
+            serde_json::json!({ "release_mbid": edition.release_mbid, "quality": quality }),
             now,
         )
         .await?;
@@ -471,7 +480,7 @@ async fn merge_job(
             actor_id,
             "worker_job.approved",
             into,
-            serde_json::json!({ "library_id": library_id }),
+            serde_json::json!({ "library_id": library_id, "quality": quality }),
             now,
         )
         .await?;
@@ -575,6 +584,13 @@ async fn summary_from_row(
     .fetch_one(&mut *connection)
     .await?;
     let delivery = delivery_of(&mut *connection, id).await?;
+    let payload: Option<serde_json::Value> = row
+        .try_get::<Option<String>, _>("payload_json")?
+        .and_then(|json| serde_json::from_str(&json).ok());
+    let quality = payload
+        .as_ref()
+        .and_then(|payload| payload.get("quality"))
+        .and_then(|value| serde_json::from_value(value.clone()).ok());
     let worker = match optional_id(row.try_get("worker_id")?)? {
         Some(worker_id) => Some(JobWorker {
             id: worker_id,
@@ -591,9 +607,8 @@ async fn summary_from_row(
         state: row.try_get("state")?,
         release_group_mbid: optional_id(row.try_get("release_group_mbid")?)?,
         release_mbid: optional_id(row.try_get("release_mbid")?)?,
-        payload: row
-            .try_get::<Option<String>, _>("payload_json")?
-            .and_then(|json| serde_json::from_str(&json).ok()),
+        payload,
+        quality,
         attempts: row.try_get("attempts")?,
         worker,
         phase: row.try_get("progress_phase")?,

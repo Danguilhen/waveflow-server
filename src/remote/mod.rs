@@ -3,6 +3,7 @@
 //! the scrobbling adapters, the update check's manifest (RFC-028), the
 //! radio-browser.info directory, and MusicBrainz (RFC-032).
 
+pub mod coverart;
 pub mod enrichment;
 pub mod lrclib;
 pub mod musicbrainz;

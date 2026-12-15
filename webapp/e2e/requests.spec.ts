@@ -219,12 +219,14 @@ test("approves a request with the edition chosen", async ({ page }) => {
     dialog.getByText("3 tracks — Fixture Album (Deluxe)"),
   ).toBeVisible();
   await expect(dialog.getByText("Track 3")).toBeVisible();
+  // The approver may choose what the release becomes for this job.
+  await dialog.getByRole("combobox", { name: "Quality" }).selectOption("flac");
   await expectNoWcagViolations(page);
   await approve.click();
 
   await expect(dialog).toBeHidden();
   expect(jobs.writes).toEqual([
-    `POST /api/v2/libraries/library-1/jobs/job-1/approve {"release_mbid":"${DELUXE}"}`,
+    `POST /api/v2/libraries/library-1/jobs/job-1/approve {"release_mbid":"${DELUXE}","quality":"flac"}`,
   ]);
   // No longer waiting for anybody: queued, and offered to be stopped.
   await expect(row.locator(".badge")).toHaveText("Queued");
@@ -286,7 +288,7 @@ test("takes a pasted edition, and refuses one of another record", async ({
   await approve.click();
   await expect(dialog).toBeHidden();
   expect(jobs.writes).toEqual([
-    `POST /api/v2/libraries/library-1/jobs/job-1/approve {"release_mbid":"${STANDARD}"}`,
+    `POST /api/v2/libraries/library-1/jobs/job-1/approve {"release_mbid":"${STANDARD}","quality":"opus-160"}`,
   ]);
 });
 
@@ -315,15 +317,30 @@ test("approves a named edition at once, and asks twice before ending a job", asy
 
   const named = page.getByRole("listitem").filter({ hasText: "Named Record" });
   await expect(named.getByText("The request names its edition.")).toBeVisible();
-  // An edition MusicBrainz does not know, or of another record: said as
-  // such, since nothing but a refusal is left to do about it.
+  // A named edition keeps its edition; the approver chooses the quality,
+  // and an approval refused for it says so in the dialog.
   jobs.refuseNext = 422;
   await named.getByRole("button", { name: "Approve: Named Record" }).click();
-  await expect(page.locator(".jobs-review > .error")).toContainText(
-    "The request can only be refused.",
+  const namedDialog = page.getByRole("dialog", {
+    name: "Edition of Named Record",
+  });
+  await expect(namedDialog.getByRole("radio")).toHaveCount(0);
+  await expect(
+    namedDialog.getByText("The request names its edition."),
+  ).toHaveCount(0);
+  await expect(
+    namedDialog.getByRole("combobox", { name: "Quality" }),
+  ).toHaveValue("opus-160");
+  await namedDialog
+    .getByRole("button", { name: "Approve with this edition" })
+    .click();
+  await expect(namedDialog.getByRole("alert")).toHaveText(
+    "This edition cannot be fetched as it is listed.",
   );
-  await named.getByRole("button", { name: "Approve: Named Record" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await namedDialog
+    .getByRole("button", { name: "Approve with this edition" })
+    .click();
+  await expect(namedDialog).toHaveCount(0);
   await expect(named.locator(".badge")).toHaveText("Queued");
 
   const unwanted = page
@@ -365,8 +382,8 @@ test("approves a named edition at once, and asks twice before ending a job", asy
   await expect(running.locator(".badge")).toHaveText("Done");
 
   expect(jobs.writes).toEqual([
-    "POST /api/v2/libraries/library-1/jobs/job-1/approve {}",
-    "POST /api/v2/libraries/library-1/jobs/job-1/approve {}",
+    `POST /api/v2/libraries/library-1/jobs/job-1/approve {"release_mbid":"${STANDARD}","quality":"opus-160"}`,
+    `POST /api/v2/libraries/library-1/jobs/job-1/approve {"release_mbid":"${STANDARD}","quality":"opus-160"}`,
     "POST /api/v2/libraries/library-1/jobs/job-2/refuse",
     "POST /api/v2/libraries/library-1/jobs/job-3/cancel",
   ]);

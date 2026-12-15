@@ -292,6 +292,7 @@ impl DomainServices {
             addresses: self.podcasts.settings.addresses,
             allow_http: self.podcasts.settings.allow_http,
             timeout,
+            allowed_hosts: None,
         }
     }
 

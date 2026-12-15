@@ -11,7 +11,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   abandonJobPublication,
-  approveLibraryJob,
   cancelLibraryJob,
   type Job,
   refuseLibraryJob,
@@ -113,8 +112,9 @@ export function JobsReview({ libraryId }: { libraryId: string }) {
   }
 
   async function decide(job: Job, decision: Decision) {
-    // A job that named no edition is approved with one, chosen in a dialog.
-    if (decision === "approve" && !job.release_mbid) {
+    // Every approval is made in the dialog: it chooses the edition when the
+    // request named none, and lets the approver choose the quality.
+    if (decision === "approve") {
       setProblem(null);
       moved.current = false;
       setChoosing(job.id);
@@ -123,8 +123,7 @@ export function JobsReview({ libraryId }: { libraryId: string }) {
     setBusy(true);
     setProblem(null);
     try {
-      if (decision === "approve") await approveLibraryJob(libraryId, job.id);
-      else if (decision === "refuse") await refuseLibraryJob(libraryId, job.id);
+      if (decision === "refuse") await refuseLibraryJob(libraryId, job.id);
       else if (decision === "cancel") await cancelLibraryJob(libraryId, job.id);
       else if (decision === "retry") {
         await retryJobPublication(libraryId, job.id);

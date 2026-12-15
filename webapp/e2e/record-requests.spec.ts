@@ -852,7 +852,10 @@ test("follows each request, and withdraws one", async ({ page }) => {
         id: "fetching-job",
         state: "claimed",
         release_mbid: null,
+        quality: "flac",
         phase: "downloading",
+        progress_bytes: 30,
+        progress_total: 120,
         error_code: null,
         delivery: null,
       },
@@ -862,7 +865,10 @@ test("follows each request, and withdraws one", async ({ page }) => {
         id: "partial-job",
         state: "succeeded",
         release_mbid: null,
+        quality: null,
         phase: null,
+        progress_bytes: null,
+        progress_total: null,
         error_code: null,
         delivery: {
           delivered: 2,
@@ -886,7 +892,10 @@ test("follows each request, and withdraws one", async ({ page }) => {
         id: "lost-job",
         state: "not_found",
         release_mbid: null,
+        quality: null,
         phase: null,
+        progress_bytes: null,
+        progress_total: null,
         error_code: "unavailable",
         delivery: null,
       },
@@ -898,7 +907,10 @@ test("follows each request, and withdraws one", async ({ page }) => {
         id: "gone-job",
         state: "succeeded",
         release_mbid: null,
+        quality: null,
         phase: null,
+        progress_bytes: null,
+        progress_total: null,
         error_code: null,
         delivery: { delivered: 9, total: 9, missing: [], files: [] },
       },
@@ -915,7 +927,13 @@ test("follows each request, and withdraws one", async ({ page }) => {
     "Your note: For the road trip",
   );
   await expect(row("Fetched Record")).toContainText("Being fetched");
+  await expect(row("Fetched Record")).toContainText("Quality: FLAC (lossless)");
   await expect(row("Fetched Record")).toContainText("downloading");
+  await expect(
+    row("Fetched Record").getByRole("progressbar", {
+      name: "Progress of Fetched Record",
+    }),
+  ).toHaveAttribute("value", "30");
   await expect(row("Partial Record")).toContainText("Added to the library");
   await expect(row("Partial Record")).toContainText("2 of 3 tracks delivered");
   await expect(row("Lost Record")).toContainText("Not found");

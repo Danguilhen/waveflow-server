@@ -50,6 +50,14 @@ export const jobs: Record<keyof typeof en, TranslationValue> = {
   "jobs.phase.downloading": "ダウンロード中",
   "jobs.phase.converting": "変換中",
   "jobs.phase.delivering": "配信中",
+  "jobs.quality.label": "品質",
+  "jobs.quality.hint":
+    "ワーカーが届けようとする形式です。変更しない限り、デプロイの既定値が選ばれます。",
+  "jobs.quality.source": "元の形式",
+  "jobs.quality.flac": "FLAC（可逆圧縮）",
+  "jobs.quality.mp3": "MP3 320 kbps",
+  "jobs.quality.opus": "Opus 160 kbps",
+  "jobs.quality.chosen": "品質: {quality}",
   "jobs.blocked.finalPathTaken":
     "ファイルのひとつが使うはずの名前を、別のファイルがすでに使っています。",
   "jobs.blocked.fileMissing": "ファイルのひとつがなくなっています。",

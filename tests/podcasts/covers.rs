@@ -229,6 +229,7 @@ async fn a_cover_that_is_not_a_safe_image_stores_nothing() {
         addresses: waveflow_server::remote::portrait::AddressPolicy::AllowLoopback,
         allow_http: false,
         timeout: std::time::Duration::from_secs(10),
+        allowed_hosts: None,
     };
     for (cover, refusal, why) in cases {
         let url = url::Url::parse(&format!("{}{cover}", host.base)).unwrap();

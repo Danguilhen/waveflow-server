@@ -46,6 +46,14 @@ export const jobs = {
   "jobs.phase.downloading": "downloading",
   "jobs.phase.converting": "converting",
   "jobs.phase.delivering": "delivering",
+  "jobs.quality.label": "Quality",
+  "jobs.quality.hint":
+    "What the worker will try to deliver. The deployment default is selected unless you change it.",
+  "jobs.quality.source": "Original format",
+  "jobs.quality.flac": "FLAC (lossless)",
+  "jobs.quality.mp3": "MP3 320 kbps",
+  "jobs.quality.opus": "Opus 160 kbps",
+  "jobs.quality.chosen": "Quality: {quality}",
   "jobs.blocked.finalPathTaken":
     "A different file already has the name one of its files would take.",
   "jobs.blocked.fileMissing": "One of its files is no longer there.",

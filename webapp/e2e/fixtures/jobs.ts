@@ -40,6 +40,7 @@ export type MockJob = {
   release_group_mbid: string | null;
   release_mbid: string | null;
   payload: unknown;
+  quality: string | null;
   attempts: number;
   worker: { id: string; name: string } | null;
   phase: string | null;
@@ -114,6 +115,8 @@ export const jobs = {
   },
   /** Every search of the library, as its query string. */
   librarySearches: [] as string[],
+  /** A cover the catalogue answers, or `null` for 404. */
+  cover: null as { body: string; contentType: string } | null,
   /** The library cannot say what it holds while this is set. */
   holdingsDown: false,
   /** The signed-in member's own requests, the newest first. */
@@ -157,6 +160,7 @@ export function resetJobs() {
   jobs.capabilitiesAnswered = false;
   jobs.requestHeld = null;
   jobs.librarySearches = [];
+  jobs.cover = null;
   jobs.holdingsDown = false;
   jobs.olderRequestsHeld = null;
   jobs.refuseRequest = null;
@@ -218,6 +222,7 @@ export function pendingJob(id: string, title: string): MockJob {
     release_group_mbid: GROUP,
     release_mbid: null,
     payload: null,
+    quality: null,
     attempts: 0,
     worker: null,
     phase: null,
@@ -318,9 +323,13 @@ function decide(job: MockJob, decision: string, body: unknown) {
   // A decision dates the job again, as every write of the server's does.
   job.updated_at += 1;
   if (decision === "approve") {
-    const named = (body as { release_mbid?: string } | null)?.release_mbid;
+    const approved = body as {
+      release_mbid?: string;
+      quality?: string;
+    } | null;
     job.state = "queued";
-    job.release_mbid = named ?? job.release_mbid;
+    job.release_mbid = approved?.release_mbid ?? job.release_mbid;
+    job.quality = approved?.quality ?? "opus-160";
     job.queued_at = job.updated_at;
   } else if (decision === "refuse") job.state = "refused";
   else if (decision === "cancel") job.state = "cancelled";
@@ -350,7 +359,10 @@ export type MockMemberRequest = {
     id: string;
     state: string;
     release_mbid: string | null;
+    quality: string | null;
     phase: string | null;
+    progress_bytes: number | null;
+    progress_total: number | null;
     error_code: string | null;
     delivery: MockJob["delivery"];
   };
@@ -378,7 +390,10 @@ export function memberRequest(
       id: `${id}-job`,
       state,
       release_mbid: null,
+      quality: null,
       phase: null,
+      progress_bytes: null,
+      progress_total: null,
       error_code: null,
       delivery: null,
     },
@@ -394,6 +409,7 @@ async function memberRoutes(route: Route, url: URL): Promise<boolean> {
   if (url.pathname === "/api/v2/capabilities") {
     const json = {
       libraries: [{ library_id: "library-1", job_kinds: jobs.offered }],
+      default_quality: "opus-160",
     };
     const held = jobs.capabilitiesHeld;
     if (held !== null) {
@@ -526,6 +542,22 @@ async function memberRoutes(route: Route, url: URL): Promise<boolean> {
 
 /** Answers the routes above; `false` for any other path. */
 export async function jobRoutes(route: Route, url: URL): Promise<boolean> {
+  if (
+    /^\/api\/v2\/catalog-search\/release-groups\/[^/]+\/cover$/.test(
+      url.pathname,
+    )
+  ) {
+    if (jobs.cover) {
+      await route.fulfill({
+        status: 200,
+        headers: { "content-type": jobs.cover.contentType },
+        body: Buffer.from(jobs.cover.body, "base64"),
+      });
+    } else {
+      await route.fulfill({ status: 404, json: { code: "not_found" } });
+    }
+    return true;
+  }
   if (url.pathname === SEARCH || url.pathname.startsWith(`${SEARCH}/`)) {
     await catalogue(route, url);
     return true;

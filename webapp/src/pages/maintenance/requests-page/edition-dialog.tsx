@@ -10,6 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState } from "react";
 
 import {
+  ACQUISITION_QUALITIES,
+  type AcquisitionQuality,
   ApiError,
   approveLibraryJob,
   type CatalogueRelease,
@@ -19,9 +21,11 @@ import {
 import {
   catalogueEditionsQuery,
   catalogueReleaseQuery,
+  requestCapabilitiesQuery,
 } from "../../../api/queries";
 import { Icon } from "../../../components/layout/icons";
 import { Waiting } from "../../../components/layout/page-shell";
+import { QUALITY_LABEL } from "../../../lib/job-labels";
 import { type TranslationKey, useI18n } from "../../../state/i18n";
 import { jobSubject, trackLength } from "./job-text";
 
@@ -68,16 +72,23 @@ export function EditionDialog({
   const closed = useRef(false);
   const titleId = useId();
   const pasteId = useId();
+  const qualityId = useId();
   const group = job.release_group_mbid ?? "";
+  const named = job.release_mbid;
   // Read once, as the dialog opens: the search is about what was asked for,
   // whatever the job comes to say while the list is read again under it.
   const [subject] = useState(() => jobSubject(job));
   // One edition at a time, from one of two places. What is pasted governs
   // while there is anything in the field, so text that no longer reads as a
-  // release leaves nothing chosen instead of what was pasted before.
-  const [picked, setPicked] = useState<string | null>(null);
+  // release leaves nothing chosen instead of what was pasted before. A job
+  // whose request named its edition keeps that one.
+  const [picked, setPicked] = useState<string | null>(named);
   const [pasted, setPasted] = useState("");
-  const chosen = pasted.trim() ? pastedRelease(pasted) : picked;
+  const chosen = named ?? (pasted.trim() ? pastedRelease(pasted) : picked);
+  const capabilities = useQuery(requestCapabilitiesQuery());
+  const [quality, setQuality] = useState<AcquisitionQuality | null>(null);
+  const chosenQuality: AcquisitionQuality =
+    quality ?? capabilities.data?.default_quality ?? "opus-160";
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<TranslationKey | null>(null);
 
@@ -86,7 +97,7 @@ export function EditionDialog({
   const searchable = group !== "" && subject.title !== "";
   const editions = useQuery({
     ...catalogueEditionsQuery(group, subject.title, subject.artist),
-    enabled: searchable,
+    enabled: searchable && named === null,
   });
   const detail = useQuery(catalogueReleaseQuery(chosen));
   // An edition of another record is refused by the server; said here first,
@@ -131,7 +142,7 @@ export function EditionDialog({
     setBusy(true);
     say(null);
     try {
-      await approveLibraryJob(libraryId, job.id, chosen);
+      await approveLibraryJob(libraryId, job.id, chosen, chosenQuality);
       dialog.current?.close();
     } catch (cause) {
       const said = refusal(cause);
@@ -189,7 +200,7 @@ export function EditionDialog({
       </header>
       <p className="muted">{t("jobs.edition.detail")}</p>
 
-      {!searchable || editions.data?.length === 0 ? (
+      {named !== null ? null : !searchable || editions.data?.length === 0 ? (
         <p className="muted" role="status">
           {t("jobs.edition.none")}
         </p>
@@ -242,26 +253,28 @@ export function EditionDialog({
         <Waiting />
       )}
 
-      <div className="edition-paste">
-        <label htmlFor={pasteId}>{t("jobs.edition.paste")}</label>
-        <input
-          id={pasteId}
-          value={pasted}
-          maxLength={200}
-          spellCheck={false}
-          autoComplete="off"
-          readOnly={busy}
-          onChange={(event) => {
-            setPasted(event.target.value);
-            say(null);
-          }}
-        />
-        {pasted.trim() && chosen === null ? (
-          <small className="muted" role="status">
-            {t("jobs.edition.pasteUnread")}
-          </small>
-        ) : null}
-      </div>
+      {named === null ? (
+        <div className="edition-paste">
+          <label htmlFor={pasteId}>{t("jobs.edition.paste")}</label>
+          <input
+            id={pasteId}
+            value={pasted}
+            maxLength={200}
+            spellCheck={false}
+            autoComplete="off"
+            readOnly={busy}
+            onChange={(event) => {
+              setPasted(event.target.value);
+              say(null);
+            }}
+          />
+          {pasted.trim() && chosen === null ? (
+            <small className="muted" role="status">
+              {t("jobs.edition.pasteUnread")}
+            </small>
+          ) : null}
+        </div>
+      ) : null}
 
       {chosen ? (
         detail.data ? (
@@ -314,6 +327,26 @@ export function EditionDialog({
         )
       ) : null}
 
+      {chosen ? (
+        <div className="edition-quality">
+          <label htmlFor={qualityId}>{t("jobs.quality.label")}</label>
+          <select
+            id={qualityId}
+            value={chosenQuality}
+            disabled={busy}
+            onChange={(event) =>
+              setQuality(event.target.value as AcquisitionQuality)
+            }
+          >
+            {ACQUISITION_QUALITIES.map((value) => (
+              <option key={value} value={value}>
+                {t(QUALITY_LABEL[value])}
+              </option>
+            ))}
+          </select>
+          <small className="muted">{t("jobs.quality.hint")}</small>
+        </div>
+      ) : null}
       {problem ? (
         <p className="error" role="alert">
           {t(problem)}

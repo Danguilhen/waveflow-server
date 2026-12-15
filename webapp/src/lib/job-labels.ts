@@ -1,6 +1,7 @@
 // The words for what a worker says of a job, shared by the screen where a
 // library decides its jobs and the one where a member follows a request.
 
+import type { AcquisitionQuality } from "../api/jobs";
 import type { TranslationKey } from "../state/i18n";
 
 export const PHASE_LABEL: Record<string, TranslationKey> = {
@@ -8,6 +9,14 @@ export const PHASE_LABEL: Record<string, TranslationKey> = {
   downloading: "jobs.phase.downloading",
   converting: "jobs.phase.converting",
   delivering: "jobs.phase.delivering",
+};
+
+/** What an approver may choose an acquired release becomes. */
+export const QUALITY_LABEL: Record<AcquisitionQuality, TranslationKey> = {
+  source: "jobs.quality.source",
+  flac: "jobs.quality.flac",
+  "mp3-320": "jobs.quality.mp3",
+  "opus-160": "jobs.quality.opus",
 };
 
 /** Why a job ended without its record: a worker's reason, or the server's. */

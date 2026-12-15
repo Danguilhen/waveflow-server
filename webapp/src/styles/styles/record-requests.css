@@ -78,6 +78,21 @@
   width: min(32rem, calc(100vw - 2rem));
 }
 
+.request-dialog-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.request-dialog-cover {
+  flex: 0 0 4.5rem;
+  width: 4.5rem;
+}
+
+.request-dialog-cover.cover-fallback span {
+  font-size: var(--text-2xl);
+}
+
 .request-note {
   display: grid;
   gap: var(--space-2);

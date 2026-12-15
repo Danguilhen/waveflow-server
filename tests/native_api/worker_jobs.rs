@@ -415,6 +415,9 @@ async fn a_request_waits_for_approval_and_approval_freezes_the_edition() {
         .await;
     assert_eq!(approved["state"], "queued");
     assert_eq!(approved["release_mbid"], release(1).to_string());
+    // Omitted, the approval uses the deployment's Opus 160 default.
+    assert_eq!(approved["quality"], "opus-160");
+    assert_eq!(approved["payload"]["quality"], "opus-160");
     assert_eq!(
         approved["payload"]["release"]["tracks"]
             .as_array()

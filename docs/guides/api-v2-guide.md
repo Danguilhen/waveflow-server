@@ -2296,6 +2296,7 @@ record, and no worker is asked anything.
 |---|---|
 | `GET /api/v2/catalog-search/releases` | `q`, a title of up to 200 characters; optionally `artist`, `release_group` to keep the editions of one group, and `limit` from 1 to 25. Answers `releases` in MusicBrainz's order: `release_mbid`, `title`, `artist`, `date`, `country`, `status`, `track_count`, and its `release_group` (`release_group_mbid`, `title`, `primary_type`, `secondary_types`, `first_release_date`) |
 | `GET /api/v2/catalog-search/releases/{release_mbid}` | one edition, the same fields and its `tracks` as an approval would freeze them: `track_mbid`, `recording_mbid`, `disc`, `position`, `title`, `length_ms` |
+| `GET /api/v2/catalog-search/release-groups/{release_group_mbid}/cover` | the release group's front cover, fetched from the Cover Art Archive and cached; **404** when the archive has none |
 
 The search is open to a member of a library where releases can be asked for,
 and to an owner or a manager of any library, who may have an edition to
@@ -2311,7 +2312,15 @@ twenty seconds; **422** for an edition an approval would refuse, its
 tracklist empty or out of bounds, or filed under no release group. A search
 lists at most 25 releases, and a group with more editions than that does not
 show them all: an approval takes any `release_mbid` of the group, listed or
-not. There are no covers yet.
+not.
+
+The cover route is open to the same readers as the search. It fetches the
+archive's 500-pixel front cover through the server, follows redirects only to
+`coverartarchive.org` and `archive.org` over https, and shares the MusicBrainz
+pacer. A fetched cover and a confirmed absence are each kept in memory for a
+bounded time; **503** means the archive could not be asked. The browser fetches
+the image with its session bearer, like library artwork, so no cover link is
+public.
 
 #### Requests and jobs
 
@@ -2320,9 +2329,9 @@ two members asking for one record make two requests on one job.
 
 | Route | Effect |
 |---|---|
-| `GET /api/v2/capabilities` | what the caller may ask for: `libraries`, each `library_id` they belong to with its `job_kinds`, a `kind` and whether a worker that could take it is online (`worker_online`) |
+| `GET /api/v2/capabilities` | what the caller may ask for: `libraries`, each `library_id` they belong to with its `job_kinds`, a `kind` and whether a worker that could take it is online (`worker_online`); and `default_quality`, what an approval uses when it chooses none |
 | `POST /api/v2/requests` | `library_id`, `kind`, `release_group_mbid`, optionally `release_mbid`, a `title` and an `artist` to show, a `note`; **201** with the request and its job |
-| `GET /api/v2/requests` | the caller's `requests` in the libraries they belong to, the newest first, each with its job's `state`, edition, phase and error; `limit` and `cursor` page them |
+| `GET /api/v2/requests` | the caller's `requests` in the libraries they belong to, the newest first, each with its job's `state`, edition, `quality`, `phase`, `progress_bytes`, `progress_total` and error; `limit` and `cursor` page them |
 | `DELETE /api/v2/requests/{request_id}` | withdraws it; **204** |
 | `GET /api/v2/libraries/{library_id}/jobs` | the library's `jobs`, the newest first, each with its standing `requests` and a count of `withdrawn_requests`; `?state=pending` keeps one state; `limit` and `cursor` page them |
 | `GET /api/v2/libraries/{library_id}/jobs/{job_id}` | one job and its trail of `events` |
@@ -2383,19 +2392,27 @@ any worker first claimed it, is cancelled as a withdrawal would have
 cancelled it.
 
 Approving a release job names its edition by its MusicBrainz identifier, or
-names nothing when the request already did:
+names nothing when the request already did, and may choose the quality the
+delivered files become:
 
 ```json
-{"release_mbid": "…"}
+{"release_mbid": "…", "quality": "opus-160"}
 ```
+
+`quality` is `source`, `flac`, `mp3-320` or `opus-160`; omitted, the
+deployment's `WAVEFLOW_ACQUISITION_QUALITY` applies, `opus-160` by default.
+Only an approver chooses it — a request carries no quality — and the chosen
+value is frozen into the job's `payload` with its edition. A job that joins
+another live job follows the quality that job already froze.
 
 The server reads that release from MusicBrainz and freezes it into the job's
 `payload`: the release group, and the edition's title, artist and tracklist,
 each track with its `track_mbid` (the MusicBrainz track, unique on the
 edition, which a delivery will name), its `recording_mbid`, `disc`,
-`position`, `title` and `length_ms`. The worker fetches that edition and no
-other. An edition MusicBrainz files under another release group than the
-request's answers **422** `edition_not_in_group`; one it does not know, one of
+`position`, `title` and `length_ms`, and the chosen `quality`. The worker
+fetches that edition and no other, and transcodes the delivered audio to
+that quality. An edition MusicBrainz files under another release group than
+the request's answers **422** `edition_not_in_group`; one it does not know, one of
 more than 500 tracks or with a place taken twice, and an approval naming no
 edition for a request that named none, answer **422**; a job asked for by
 edition takes that edition only (**422** otherwise, before anything is sent).
@@ -2444,8 +2461,9 @@ claim is not cut short by `WAVEFLOW_REQUEST_TIMEOUT_SECS`, which it is given
 on top of its longest wait. A
 worker that has not said `hello` under its current token is answered **409**
 `worker_hello_required`. Each job carries its `attempt_id`, its `payload` — for
-`acquire.release`, the frozen edition under `release` — its `attempt` number,
-`lease_expires_at`, `attempt_deadline` and `heartbeat_interval_ms`.
+`acquire.release`, the frozen edition under `release` and its `quality` — its
+`attempt` number, `lease_expires_at`, `attempt_deadline` and
+`heartbeat_interval_ms`.
 
 Heartbeat every `heartbeat_interval_ms`, half the two-minute lease; only a
 change of phase reaches the job's trail. **409** `worker_attempt_ended` means

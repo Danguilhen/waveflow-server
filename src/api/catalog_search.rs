@@ -3,7 +3,8 @@
 
 use axum::{
     extract::{Path, Query, State},
-    http::HeaderMap,
+    http::{header, HeaderMap, HeaderValue},
+    response::{IntoResponse, Response},
     Json,
 };
 use serde::Deserialize;
@@ -67,4 +68,41 @@ pub async fn get_catalogue_release(
         .await
         .map(Json)
         .map_err(job_error)
+}
+
+/// One release group's front cover, fetched through the server from the
+/// Cover Art Archive under the same reader rule as catalogue search.
+#[utoipa::path(
+    get,
+    path = "/api/v2/catalog-search/release-groups/{release_group_mbid}/cover",
+    tag = "workers",
+    params(("release_group_mbid" = Uuid, Path)),
+    responses(
+        (status = 200, description = "The front cover", content_type = "image/jpeg"),
+        (status = 401, body = ErrorResponse),
+        (status = 404, body = ErrorResponse, description = "No cover for this record, or the caller may not search"),
+        (status = 503, body = ErrorResponse, description = "`coverart_unavailable` or `musicbrainz_unavailable`")
+    )
+)]
+pub async fn get_catalogue_cover(
+    State(state): State<AppState>,
+    Path(release_group_mbid): Path<Uuid>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    let user = authenticated(&state, &headers, Access::Read).await?;
+    let cover = state
+        .services
+        .catalogue_cover(user.id, release_group_mbid)
+        .await
+        .map_err(job_error)?;
+    let mut response = cover.bytes.into_response();
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(cover.content_type),
+    );
+    response.headers_mut().insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, max-age=86400"),
+    );
+    Ok(response)
 }

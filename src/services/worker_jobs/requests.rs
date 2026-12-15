@@ -37,8 +37,13 @@ pub struct RequestJob {
     pub state: String,
     /// The edition frozen at approval, once there is one.
     pub release_mbid: Option<Uuid>,
+    /// The quality frozen at approval, once there is one.
+    pub quality: Option<AcquisitionQuality>,
     /// What a heartbeat last said the worker was doing.
     pub phase: Option<String>,
+    /// How far the attempt is, when it reported a total.
+    pub progress_bytes: Option<i64>,
+    pub progress_total: Option<i64>,
     pub error_code: Option<String>,
     /// Once the worker's manifest was accepted: what it delivered of the
     /// edition, "4 of 12" with the missing tracks named.
@@ -75,7 +80,9 @@ macro_rules! request_select {
         "SELECT r.id, r.library_id, r.kind, r.release_group_mbid, r.release_mbid, r.title, \
                 r.artist, r.note, r.created_at, r.withdrawn_at, j.id AS job_id, \
                 j.state AS job_state, j.release_mbid AS job_release_mbid, \
-                j.progress_phase AS job_phase, j.error_code AS job_error_code \
+                j.payload_json AS job_payload, j.progress_phase AS job_phase, \
+                j.progress_bytes AS job_progress_bytes, j.progress_total AS job_progress_total, \
+                j.error_code AS job_error_code \
          FROM worker_request r JOIN worker_job j ON j.id = r.job_id "
     };
 }
@@ -420,7 +427,14 @@ fn request_from_row(row: sqlx::sqlite::SqliteRow) -> Result<WorkerRequestView, S
             id: parse_id(&row.try_get::<String, _>("job_id")?)?,
             state: row.try_get("job_state")?,
             release_mbid: optional_id(row.try_get("job_release_mbid")?)?,
+            quality: row
+                .try_get::<Option<String>, _>("job_payload")?
+                .and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok())
+                .and_then(|payload| payload.get("quality").cloned())
+                .and_then(|value| serde_json::from_value(value).ok()),
             phase: row.try_get("job_phase")?,
+            progress_bytes: row.try_get("job_progress_bytes")?,
+            progress_total: row.try_get("job_progress_total")?,
             error_code: row.try_get("job_error_code")?,
             delivery: None,
         },

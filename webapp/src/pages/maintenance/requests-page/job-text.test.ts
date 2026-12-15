@@ -20,6 +20,7 @@ function job(change: Partial<Job>): Job {
     release_group_mbid: "group",
     release_mbid: null,
     payload: null,
+    quality: null,
     attempts: 0,
     worker: null,
     phase: null,

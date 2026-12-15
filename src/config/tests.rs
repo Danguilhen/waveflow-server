@@ -881,6 +881,33 @@ fn musicbrainz_starts_off_and_bounds_its_timeout() {
     assert!(longest.validate().is_ok());
 }
 
+/// Acquisition quality has four names, is kebab-case on the wire, and its
+/// deployment default is Opus 160.
+#[test]
+fn acquisition_quality_defaults_to_opus_160_and_parses_its_four_names() {
+    use super::AcquisitionQuality;
+    use std::str::FromStr;
+
+    assert_eq!(
+        super::WorkerSettings::off().default_acquisition_quality,
+        AcquisitionQuality::Opus_160
+    );
+    for (name, quality) in [
+        ("source", AcquisitionQuality::Source),
+        ("flac", AcquisitionQuality::Flac),
+        ("mp3-320", AcquisitionQuality::Mp3_320),
+        ("opus-160", AcquisitionQuality::Opus_160),
+    ] {
+        assert_eq!(AcquisitionQuality::from_str(name).unwrap(), quality);
+        assert_eq!(quality.as_str(), name);
+        assert_eq!(
+            serde_json::to_value(quality).unwrap(),
+            serde_json::json!(name)
+        );
+    }
+    assert!(AcquisitionQuality::from_str("lossless").is_err());
+}
+
 /// RFC-033, step 3: workers on build the client, MusicBrainz's own switch off
 /// or not, and the operator's fields and timeout carry over.
 #[test]

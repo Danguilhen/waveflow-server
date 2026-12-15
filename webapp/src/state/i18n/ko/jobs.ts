@@ -49,6 +49,14 @@ export const jobs: Record<keyof typeof en, TranslationValue> = {
   "jobs.phase.downloading": "다운로드 중",
   "jobs.phase.converting": "변환 중",
   "jobs.phase.delivering": "전달 중",
+  "jobs.quality.label": "품질",
+  "jobs.quality.hint":
+    "작업자가 전달하려는 형식입니다. 변경하지 않으면 배포 기본값이 선택됩니다.",
+  "jobs.quality.source": "원본 형식",
+  "jobs.quality.flac": "FLAC(무손실)",
+  "jobs.quality.mp3": "MP3 320 kbps",
+  "jobs.quality.opus": "Opus 160 kbps",
+  "jobs.quality.chosen": "품질: {quality}",
   "jobs.blocked.finalPathTaken":
     "파일 중 하나가 사용할 이름을 다른 파일이 이미 쓰고 있습니다.",
   "jobs.blocked.fileMissing": "파일 중 하나가 더 이상 없습니다.",

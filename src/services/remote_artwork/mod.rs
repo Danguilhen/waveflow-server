@@ -137,6 +137,7 @@ impl DomainServices {
             addresses: self.remote_artwork.addresses,
             allow_http,
             timeout: self.remote_artwork.timeout,
+            allowed_hosts: None,
         };
         let image = match crate::remote::portrait::fetch_followed(&parsed, policy).await {
             Ok(image) => image,

@@ -35,6 +35,7 @@ import {
 import { REQUEST_STATE_LABEL, requestTone } from "../../lib/job-labels";
 import { useI18n } from "../../state/i18n";
 import { Icon } from "../layout/icons";
+import { CatalogueCover } from "./catalogue-cover";
 import { RequestDialog, recordLine } from "./request-dialog";
 
 /** The longest title or artist the server searches for. */
@@ -334,9 +335,10 @@ export function RecordRequests({
               !settled.has(request.id);
             return (
               <li key={record.releaseGroup} className="record-item">
-                <div className="cover cover-fallback" aria-hidden="true">
-                  <span>{(record.title[0] ?? "?").toUpperCase()}</span>
-                </div>
+                <CatalogueCover
+                  releaseGroupMbid={record.releaseGroup}
+                  title={record.title}
+                />
                 <strong>{record.title}</strong>
                 <span className="muted">{recordLine(record)}</span>
                 {state ? (

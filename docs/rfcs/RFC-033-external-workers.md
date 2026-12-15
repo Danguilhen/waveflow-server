@@ -265,6 +265,13 @@ job) or `auto` (queued at once). Every kind starts `off`. A job a worker
 proposed is never queued on its own unless its library's policy for that kind
 is `auto`, and the review shows which worker proposed it and why.
 
+**The approver also chooses what an acquired release becomes.** A job of kind
+`acquire.release` freezes its quality beside the edition: `source`, `flac`,
+`mp3-320` or `opus-160`. The approver chooses it at approval; a request does
+not carry one, and omitted it is the deployment's
+`WAVEFLOW_ACQUISITION_QUALITY` (`opus-160` by default). A job that joins
+another live job follows that job's frozen quality.
+
 ## Decision 5 — claim, lease, heartbeat, report
 
 The worker pulls, as in #503, with the edges made exact.

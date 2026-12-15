@@ -52,16 +52,21 @@ describe("a library's jobs", () => {
     expect(third.get("state")).toBe("pending");
   });
 
-  it("names the edition only when one was chosen", async () => {
+  it("names the edition and quality only when they were chosen", async () => {
     const sent = stub({});
 
-    await approveLibraryJob("lib", "job", "rel");
+    await approveLibraryJob("lib", "job", "rel", "flac");
     await approveLibraryJob("lib", "job");
+    await approveLibraryJob("lib", "job", undefined, "opus-160");
 
     expect(sent[0]?.url).toBe("/api/v2/libraries/lib/jobs/job/approve");
-    expect(sent[0]?.body).toEqual({ release_mbid: "rel" });
-    // A job whose request named its edition is approved as it stands.
+    expect(sent[0]?.body).toEqual({
+      release_mbid: "rel",
+      quality: "flac",
+    });
+    // A job whose request named its edition falls back to the default.
     expect(sent[1]?.body).toEqual({});
+    expect(sent[2]?.body).toEqual({ quality: "opus-160" });
   });
 
   it("sends a publication's retry with nothing to decode", async () => {

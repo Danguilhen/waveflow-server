@@ -3,6 +3,7 @@
 
 import type { Job } from "../../../api";
 import { Armed } from "../../../components/layout/armed-button";
+import { QUALITY_LABEL } from "../../../lib/job-labels";
 import { useI18n } from "../../../state/i18n";
 import {
   BLOCKED_LABEL,
@@ -83,6 +84,13 @@ export function JobRow({
           ))}
         {group === "decide" && job.release_mbid ? (
           <small className="muted">{t("jobs.editionNamed")}</small>
+        ) : null}
+        {job.quality ? (
+          <small className="muted">
+            {t("jobs.quality.chosen", {
+              quality: t(QUALITY_LABEL[job.quality]),
+            })}
+          </small>
         ) : null}
         {group === "running" && !stopped ? (
           <small className="muted">
