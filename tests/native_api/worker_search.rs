@@ -179,6 +179,7 @@ async fn a_song_title_resolves_to_the_original_album_not_a_single() {
         "id": "10000000-0000-4000-8000-000000000001",
         "score": 100,
         "title": "All I Want for Christmas Is You",
+        "first-release-date": "1994-01-01",
         "artist-credit": [
             {"name": "Mariah Carey", "artist": {"id": "10000000-0000-4000-8000-000000000002", "name": "Mariah Carey"}}
         ],
@@ -196,6 +197,20 @@ async fn a_song_title_resolves_to_the_original_album_not_a_single() {
                     "primary-type": "Album",
                     "secondary-types": ["Compilation"],
                     "first-release-date": "1990"
+                }
+            },
+            {
+                "id": release(24),
+                "title": "Christmas Hits Revisited",
+                "status": "Official",
+                "date": "2019-01-01",
+                "country": "US",
+                "track-count": 50,
+                "release-group": {
+                    "id": group(6),
+                    "title": "Christmas Hits Revisited",
+                    "primary-type": "Album",
+                    "secondary-types": ["Soundtrack"]
                 }
             },
             {

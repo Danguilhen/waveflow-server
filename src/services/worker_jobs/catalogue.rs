@@ -410,9 +410,11 @@ fn album_releases_for_track(
         if !artist_matches(&recording_artist, artist) {
             continue;
         }
+        let recording_year = first_year(recording.first_release_date.as_deref());
         let score = recording.score.unwrap_or(0);
         for release in &recording.releases {
-            let Some(candidate) = album_candidate(release, &recording_artist) else {
+            let Some(candidate) = album_candidate(release, &recording_artist, recording_year)
+            else {
                 continue;
             };
             if !artist_matches(&candidate.release.artist, artist) {
@@ -447,7 +449,11 @@ struct AlbumCandidate {
     year: i32,
 }
 
-fn album_candidate(release: &RecordingRelease, recording_artist: &str) -> Option<AlbumCandidate> {
+fn album_candidate(
+    release: &RecordingRelease,
+    recording_artist: &str,
+    recording_year: Option<i32>,
+) -> Option<AlbumCandidate> {
     let mut group = release.release_group.as_ref()?.clone();
     if group.first_release_date.is_none() {
         group.first_release_date = release.date.clone();
@@ -474,6 +480,20 @@ fn album_candidate(release: &RecordingRelease, recording_artist: &str) -> Option
     } else {
         &release.title
     };
+    let year = first_year(
+        group
+            .first_release_date
+            .as_deref()
+            .or(release.date.as_deref()),
+    )
+    .unwrap_or(9999);
+    // A soundtrack is an album's home only when it came with the song, not
+    // a compilation of old songs made decades later.
+    if secondary_rank == 1
+        && recording_year.is_some_and(|original| year > original.saturating_add(1))
+    {
+        return None;
+    }
     let release_listed = catalogue_release(
         &release.id,
         title,
@@ -482,12 +502,6 @@ fn album_candidate(release: &RecordingRelease, recording_artist: &str) -> Option
         release.track_count,
         Some(&group),
     )?;
-    let year = first_year(
-        group
-            .first_release_date
-            .as_deref()
-            .or(release.date.as_deref()),
-    );
     Some(AlbumCandidate {
         release: release_listed,
         secondary_rank,
@@ -523,10 +537,9 @@ fn release_status_rank(status: Option<&str>) -> Option<u8> {
     }
 }
 
-fn first_year(date: Option<&str>) -> i32 {
+fn first_year(date: Option<&str>) -> Option<i32> {
     date.and_then(|date| date.get(..4))
         .and_then(|year| year.parse().ok())
-        .unwrap_or(9999)
 }
 
 fn normalize_name(value: &str) -> String {

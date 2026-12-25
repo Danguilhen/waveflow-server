@@ -2317,10 +2317,10 @@ not.
 MusicBrainz's release search matches release titles. When a search finds no
 album release group — for example a song title released only as a single —
 the server also searches recordings with that title and artist and answers
-the albums that carry the track, earliest original studio album first (an
-original soundtrack is accepted when no studio album carries it). Compilation,
-live and remix records are left out, and if no album carries the track the
-single results stay as they were.
+the albums that carry the track, earliest original studio album first (a
+soundtrack released with the song is accepted when no studio album carries
+it). Compilation, live and remix records are left out, and if no album
+carries the track the single results stay as they were.
 
 The cover route is open to the same readers as the search. It fetches the
 archive's 500-pixel front cover through the server, follows redirects only to

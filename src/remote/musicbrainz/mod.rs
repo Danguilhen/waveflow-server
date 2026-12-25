@@ -444,6 +444,8 @@ pub struct RecordingSummary {
     #[serde(default)]
     pub title: String,
     #[serde(default)]
+    pub first_release_date: Option<String>,
+    #[serde(default)]
     pub artist_credit: Vec<ArtistCredit>,
     #[serde(default)]
     pub releases: Vec<RecordingRelease>,
