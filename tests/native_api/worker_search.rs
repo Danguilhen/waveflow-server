@@ -199,6 +199,23 @@ async fn a_song_title_resolves_to_the_original_album_not_a_single() {
                 }
             },
             {
+                "id": release(23),
+                "title": "Christmas Hits",
+                "status": "Official",
+                "date": "1989-01-01",
+                "country": "US",
+                "track-count": 50,
+                "artist-credit": [
+                    {"name": "Various Artists", "artist": {"id": "10000000-0000-4000-8000-000000000003", "name": "Various Artists"}}
+                ],
+                "release-group": {
+                    "id": group(5),
+                    "title": "Christmas Hits",
+                    "primary-type": "Album",
+                    "secondary-types": []
+                }
+            },
+            {
                 "id": release(21),
                 "title": "Merry Christmas",
                 "status": "Official",
@@ -209,8 +226,7 @@ async fn a_song_title_resolves_to_the_original_album_not_a_single() {
                     "id": album_group,
                     "title": "Merry Christmas",
                     "primary-type": "Album",
-                    "secondary-types": [],
-                    "first-release-date": "1994-10-31"
+                    "secondary-types": []
                 }
             },
             {
