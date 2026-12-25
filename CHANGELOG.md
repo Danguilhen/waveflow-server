@@ -348,6 +348,12 @@ HEAD
   /api/v2/requests` now carries the job's `quality`, `progress_bytes` and
   `progress_total`; *My requests* shows the quality and a progress bar while
   an attempt runs.
+- **A song request resolves to the album that holds it.** When MusicBrainz
+  lists a searched title only as a single, catalogue search asks its
+  recordings index which albums carry the recording and answers the original
+  studio album — or original soundtrack — first, instead of the single. A
+  compilation, live or remix record is not chosen; if no album carries it,
+  the single stays listed.
 - **A library's requests are decided in the web client** (RFC-033, the first
   half of its fourth step). Maintenance gains a section, Requests, for a
   library's owners and managers: whether records can be asked for and whether

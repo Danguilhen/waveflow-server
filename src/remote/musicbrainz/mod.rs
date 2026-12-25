@@ -29,8 +29,9 @@
 
 use std::{sync::Arc, time::Duration};
 
+use serde::Deserialize;
 use waveflow_core::metadata::musicbrainz::{
-    ArtistSummary, MusicBrainzClient, Pacer, Release, ReleaseSummary,
+    ArtistCredit, ArtistSummary, MusicBrainzClient, Pacer, Release, ReleaseGroup, ReleaseSummary,
 };
 use waveflow_core::metadata::LookupError;
 
@@ -112,6 +113,9 @@ struct Engine {
     client: MusicBrainzClient,
     pacer: Arc<Pacer>,
     covers: cover::CoverArt,
+    http: reqwest::Client,
+    base_url: String,
+    retry_floor: Duration,
 }
 
 impl MusicBrainz {
@@ -170,7 +174,12 @@ impl MusicBrainz {
         let pacer = Arc::new(Pacer::new(interval));
         Ok(Self {
             engine: Some(Arc::new(Engine {
-                client: MusicBrainzClient::with_http(http, base_url, pacer.clone(), retry_floor),
+                client: MusicBrainzClient::with_http(
+                    http.clone(),
+                    base_url,
+                    pacer.clone(),
+                    retry_floor,
+                ),
                 covers: cover::CoverArt::new(
                     covers.0,
                     covers.1,
@@ -178,6 +187,9 @@ impl MusicBrainz {
                     pacer.clone(),
                 )?,
                 pacer,
+                http,
+                base_url: base_url.to_owned(),
+                retry_floor,
             })),
         })
     }
@@ -237,6 +249,107 @@ impl MusicBrainz {
         Ok(self.client()?.search_releases(title, artist, limit).await?)
     }
 
+    /// Recordings named like `title` by `artist`, with the releases they
+    /// appear on, in the service's relevance order. A phrase query first,
+    /// then loose terms when the phrase finds nothing.
+    pub async fn search_recordings(
+        &self,
+        title: &str,
+        artist: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<RecordingSummary>, MusicBrainzError> {
+        let phrase = recording_query(title, artist, true);
+        let found = self.search_recordings_raw(&phrase, limit).await?;
+        if !found.is_empty() {
+            return Ok(found);
+        }
+        let loose = recording_query(title, artist, false);
+        if loose == phrase {
+            return Ok(found);
+        }
+        self.search_recordings_raw(&loose, limit).await
+    }
+
+    async fn search_recordings_raw(
+        &self,
+        query: &str,
+        limit: u32,
+    ) -> Result<Vec<RecordingSummary>, MusicBrainzError> {
+        if query.is_empty() {
+            return Ok(Vec::new());
+        }
+        let limit = limit.clamp(1, 25).to_string();
+        let page: Option<RecordingSearch> = self
+            .get_json(
+                "recording",
+                &[("query", query), ("limit", &limit), ("fmt", "json")],
+                MAX_RESPONSE_BYTES,
+            )
+            .await?;
+        Ok(page.unwrap_or_default().recordings)
+    }
+
+    /// A MusicBrainz search answer this module reads directly, using the
+    /// server's pacer and retry rules.
+    async fn get_json<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &str,
+        query: &[(&str, &str)],
+        limit: usize,
+    ) -> Result<Option<T>, MusicBrainzError> {
+        let engine = self.engine()?.clone();
+        let url = format!("{}/{}", engine.base_url, path);
+        let mut backoff = engine.retry_floor;
+        for attempt in 1..=4 {
+            engine.pacer.wait().await;
+            let response = engine
+                .http
+                .get(&url)
+                .header(reqwest::header::ACCEPT, "application/json")
+                .query(query)
+                .send()
+                .await
+                .map_err(|_| MusicBrainzError::Unreached)?;
+            let status = response.status();
+            if status == reqwest::StatusCode::NOT_FOUND {
+                return Ok(None);
+            }
+            if matches!(status.as_u16(), 429 | 502 | 503 | 504) {
+                if attempt == 4 {
+                    return Err(MusicBrainzError::Unreached);
+                }
+                let wait = retry_after(&response).unwrap_or(backoff);
+                engine.pacer.back_off(wait);
+                backoff = (backoff * 2).min(Duration::from_secs(60));
+                continue;
+            }
+            if !status.is_success() {
+                return Err(if matches!(status.as_u16(), 400 | 413 | 414 | 422) {
+                    MusicBrainzError::Refused
+                } else {
+                    MusicBrainzError::Unreached
+                });
+            }
+            if response
+                .content_length()
+                .is_some_and(|length| length > limit as u64)
+            {
+                return Err(MusicBrainzError::Refused);
+            }
+            let body = response
+                .bytes()
+                .await
+                .map_err(|_| MusicBrainzError::Unreached)?;
+            if body.len() > limit {
+                return Err(MusicBrainzError::Refused);
+            }
+            return serde_json::from_slice(&body)
+                .map(Some)
+                .map_err(|_| MusicBrainzError::Unreached);
+        }
+        Err(MusicBrainzError::Unreached)
+    }
+
     /// Artists named like `name`, in the service's relevance order.
     pub async fn search_artists(
         &self,
@@ -250,6 +363,112 @@ impl MusicBrainz {
     pub async fn artist(&self, mbid: &str) -> Result<Option<ArtistSummary>, MusicBrainzError> {
         Ok(self.client()?.get_artist(mbid).await?)
     }
+}
+
+const MAX_RESPONSE_BYTES: usize = 2 * 1024 * 1024;
+
+fn retry_after(response: &reqwest::Response) -> Option<Duration> {
+    let seconds: u64 = response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse()
+        .ok()?;
+    Some(Duration::from_secs(seconds).min(Duration::from_secs(60)))
+}
+
+/// A Lucene query for a recording: the title, and the artist when known.
+fn recording_query(title: &str, artist: Option<&str>, phrase: bool) -> String {
+    let title = title.trim();
+    if title.is_empty() {
+        return String::new();
+    }
+    let field = |name: &str, value: &str| {
+        if phrase {
+            format!("{name}:\"{}\"", escape_phrase(value))
+        } else {
+            format!("{name}:({})", escape_terms(value))
+        }
+    };
+    let mut query = field("recording", title);
+    if let Some(artist) = artist.map(str::trim).filter(|a| !a.is_empty()) {
+        query.push_str(" AND ");
+        query.push_str(&field("artist", artist));
+    }
+    query
+}
+
+fn escape_phrase(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+fn escape_terms(value: &str) -> String {
+    let value = value
+        .split(' ')
+        .map(|word| match word {
+            "AND" | "OR" | "NOT" => word.to_lowercase(),
+            other => other.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    const SPECIAL: &[char] = &[
+        '+', '-', '&', '|', '!', '(', ')', '{', '}', '[', ']', '^', '"', '~', '*', '?', ':', '\\',
+        '/',
+    ];
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        if SPECIAL.contains(&ch) {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+    out
+}
+
+#[derive(Debug, Default, Deserialize)]
+struct RecordingSearch {
+    #[serde(default)]
+    recordings: Vec<RecordingSummary>,
+}
+
+/// A recording as MusicBrainz search lists it, with the releases it is on.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct RecordingSummary {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub score: Option<i64>,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub artist_credit: Vec<ArtistCredit>,
+    #[serde(default)]
+    pub releases: Vec<RecordingRelease>,
+}
+
+/// One release a recording appears on, as the search lists it.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct RecordingRelease {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub status: Option<String>,
+    #[serde(default)]
+    pub date: Option<String>,
+    #[serde(default)]
+    pub country: Option<String>,
+    #[serde(default)]
+    pub track_count: Option<i64>,
+    #[serde(default)]
+    pub artist_credit: Vec<ArtistCredit>,
+    #[serde(default)]
+    pub release_group: Option<ReleaseGroup>,
 }
 
 #[cfg(test)]

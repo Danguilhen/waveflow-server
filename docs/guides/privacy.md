@@ -220,6 +220,7 @@ For the workers, nothing else runs at boot, at scan time or on a timer.
 | --- | --- | --- |
 | `musicbrainz.org` | `GET /ws/2/release/{mbid}` | The MusicBrainz identifier of the edition approved or looked at, and the fields asked for with it |
 | `musicbrainz.org` | `GET /ws/2/release?query=…` | The title and the artist searched for: what the person typed, or what the request being approved gave. Sent a second time as loose words when the exact phrase finds nothing |
+| `musicbrainz.org` | `GET /ws/2/recording?query=…` | The title and artist of a requested song when release search finds no album, to locate the albums carrying that recording |
 | `coverartarchive.org`, `archive.org` | `GET /release-group/{mbid}/front-500` | The release-group identifier whose card or dialog is showing a cover; redirects stay on those two domains over https |
 
 A search is the one place where words a person typed leave the server. They

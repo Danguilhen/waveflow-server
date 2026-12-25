@@ -36,6 +36,23 @@ fn the_agent_names_this_server_and_how_to_reach_it() {
 }
 
 #[test]
+fn recording_queries_name_the_song_and_escape_its_words() {
+    assert_eq!(
+        recording_query(
+            "All I Want for Christmas Is You",
+            Some("Mariah Carey"),
+            true
+        ),
+        "recording:\"All I Want for Christmas Is You\" AND artist:\"Mariah Carey\""
+    );
+    assert_eq!(
+        recording_query("AC/DC - Live!", None, false),
+        "recording:(AC\\/DC \\- Live\\!)"
+    );
+    assert_eq!(recording_query("   ", Some("Artist"), true), "");
+}
+
+#[test]
 fn the_server_is_paced_like_the_desktop() {
     assert!(MIN_INTERVAL >= Duration::from_secs(1), "{MIN_INTERVAL:?}");
 }

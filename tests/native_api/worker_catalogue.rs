@@ -27,6 +27,7 @@ pub(super) enum Reply {
 pub(super) struct Catalogue {
     replies: Arc<Mutex<HashMap<uuid::Uuid, Reply>>>,
     found: Arc<Mutex<Vec<serde_json::Value>>>,
+    found_recordings: Arc<Mutex<Vec<serde_json::Value>>>,
     asked: Arc<AtomicUsize>,
     /// How long the fake takes to answer, in milliseconds.
     delay: Arc<AtomicUsize>,
@@ -69,6 +70,11 @@ impl Catalogue {
     /// What every search finds from now on, as MusicBrainz lists releases.
     pub fn find(&self, releases: Vec<serde_json::Value>) {
         *self.found.lock().unwrap() = releases;
+    }
+
+    /// What every recording search finds from now on.
+    pub fn find_recordings(&self, recordings: Vec<serde_json::Value>) {
+        *self.found_recordings.lock().unwrap() = recordings;
     }
 
     /// Makes every answer take `millis` from now on.
@@ -186,6 +192,18 @@ async fn answer(
     catalogue.answered.fetch_add(1, Ordering::SeqCst);
     // A search, which names no release in its path, and answers no more
     // releases than it is asked for.
+    if uri.path().ends_with("/recording") {
+        let limit = uri
+            .query()
+            .into_iter()
+            .flat_map(|query| query.split('&'))
+            .find_map(|pair| pair.strip_prefix("limit="))
+            .and_then(|limit| limit.parse::<usize>().ok())
+            .unwrap_or(25);
+        let mut recordings = catalogue.found_recordings.lock().unwrap().clone();
+        recordings.truncate(limit);
+        return axum::Json(serde_json::json!({ "recordings": recordings })).into_response();
+    }
     if uri.path().ends_with("/release") {
         let limit = uri
             .query()

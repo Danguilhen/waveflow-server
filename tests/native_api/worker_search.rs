@@ -167,6 +167,109 @@ async fn a_steward_searches_the_catalogue_and_reads_an_edition() {
 }
 
 #[tokio::test]
+async fn a_song_title_resolves_to_the_original_album_not_a_single() {
+    let fx = jobs_fixture().await;
+    let album_group = group(2);
+    let compilation_group = group(3);
+    let deluxe_group = group(4);
+    let mut single = found_json(release(1), group(1), "All I Want for Christmas Is You");
+    single["release-group"]["primary-type"] = serde_json::json!("Single");
+    fx.catalogue.find(vec![single]);
+    fx.catalogue.find_recordings(vec![serde_json::json!({
+        "id": "10000000-0000-4000-8000-000000000001",
+        "score": 100,
+        "title": "All I Want for Christmas Is You",
+        "artist-credit": [
+            {"name": "Mariah Carey", "artist": {"id": "10000000-0000-4000-8000-000000000002", "name": "Mariah Carey"}}
+        ],
+        "releases": [
+            {
+                "id": release(20),
+                "title": "Christmas Hits",
+                "status": "Official",
+                "date": "1990-01-01",
+                "country": "US",
+                "track-count": 20,
+                "release-group": {
+                    "id": compilation_group,
+                    "title": "Christmas Hits",
+                    "primary-type": "Album",
+                    "secondary-types": ["Compilation"],
+                    "first-release-date": "1990"
+                }
+            },
+            {
+                "id": release(21),
+                "title": "Merry Christmas",
+                "status": "Official",
+                "date": "1994-10-31",
+                "country": "US",
+                "track-count": 10,
+                "release-group": {
+                    "id": album_group,
+                    "title": "Merry Christmas",
+                    "primary-type": "Album",
+                    "secondary-types": [],
+                    "first-release-date": "1994-10-31"
+                }
+            },
+            {
+                "id": release(22),
+                "title": "Merry Christmas (Deluxe)",
+                "status": "Official",
+                "date": "2001-01-01",
+                "country": "US",
+                "track-count": 12,
+                "release-group": {
+                    "id": deluxe_group,
+                    "title": "Merry Christmas (Deluxe)",
+                    "primary-type": "Album",
+                    "secondary-types": [],
+                    "first-release-date": "2001"
+                }
+            }
+        ]
+    })]);
+    let found = fx
+        .search(
+            &fx.owner,
+            "q=All%20I%20Want%20for%20Christmas%20Is%20You&artist=Mariah%20Carey",
+        )
+        .await
+        .assert_status(StatusCode::OK)
+        .await;
+    let releases = found["releases"].as_array().unwrap();
+    assert_eq!(releases.len(), 2, "{found}");
+    assert_eq!(releases[0]["release_mbid"], release(21).to_string());
+    assert_eq!(releases[0]["title"], "Merry Christmas");
+    assert_eq!(
+        releases[0]["release_group"]["release_group_mbid"],
+        album_group.to_string()
+    );
+    assert_eq!(releases[0]["release_group"]["primary_type"], "Album");
+    assert_eq!(
+        releases[0]["release_group"]["first_release_date"],
+        "1994-10-31"
+    );
+    assert_eq!(
+        releases[1]["release_group"]["release_group_mbid"],
+        deluxe_group.to_string()
+    );
+
+    // Without an album containing the recording, the single stays listed.
+    fx.catalogue.find_recordings(vec![]);
+    let single_only = fx
+        .search(&fx.owner, "q=All%20I%20Want%20for%20Christmas%20Is%20You")
+        .await
+        .assert_status(StatusCode::OK)
+        .await;
+    assert_eq!(
+        single_only["releases"][0]["release_group"]["release_group_mbid"],
+        group(1).to_string()
+    );
+}
+
+#[tokio::test]
 async fn the_catalogue_is_searched_only_for_somebody_who_could_act_on_it() {
     let fx = jobs_fixture().await;
     fx.catalogue

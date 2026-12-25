@@ -24,9 +24,11 @@
 //! field is made one line and cut to a length before it leaves, and an entry
 //! whose identifiers do not parse is left out rather than passed on.
 
+use std::collections::HashMap;
+
 use super::edition::{clipped, edition_of, parse_mbid};
 use super::*;
-use crate::remote::musicbrainz::MusicBrainzError;
+use crate::remote::musicbrainz::{MusicBrainzError, RecordingRelease, RecordingSummary};
 use waveflow_core::metadata::musicbrainz::{credit_text, ReleaseGroup};
 
 /// The longest a search or a lookup waits: its turn behind the account's
@@ -171,26 +173,50 @@ impl DomainServices {
             Some(_) => CATALOGUE_SEARCH_MAX,
             None => limit,
         };
+        let resolve_album = query.release_group_mbid.is_none();
+        let title_for_search = title.clone();
+        let artist_for_search = artist.clone();
         let answer = self
             .ask_catalogue(
                 user_id,
                 CatalogueQuestion::Read,
                 move |musicbrainz| async move {
-                    musicbrainz
-                        .search_releases(&title, artist.as_deref(), asked)
-                        .await
+                    let found = musicbrainz
+                        .search_releases(&title_for_search, artist_for_search.as_deref(), asked)
+                        .await?;
+                    let has_album = found.iter().any(|release| {
+                        release
+                            .release_group
+                            .as_ref()
+                            .and_then(|group| group.primary_type.as_deref())
+                            .is_some_and(|kind| kind.eq_ignore_ascii_case("Album"))
+                    });
+                    let recordings = if resolve_album && !has_album {
+                        Some(
+                            musicbrainz
+                                .search_recordings(
+                                    &title_for_search,
+                                    artist_for_search.as_deref(),
+                                    CATALOGUE_SEARCH_MAX,
+                                )
+                                .await?,
+                        )
+                    } else {
+                        None
+                    };
+                    Ok((found, recordings))
                 },
             )
             .await?;
-        let found = match answer {
+        let (found, recordings) = match answer {
             Ok(found) => found,
             // A query MusicBrainz will not take finds nothing.
-            Err(MusicBrainzError::Refused) => Vec::new(),
+            Err(MusicBrainzError::Refused) => (Vec::new(), None),
             Err(MusicBrainzError::Off | MusicBrainzError::Unreached) => {
                 return Err(JobError::CatalogueUnavailable);
             }
         };
-        let releases = found
+        let listed = found
             .iter()
             .filter_map(|release| {
                 catalogue_release(
@@ -206,10 +232,23 @@ impl DomainServices {
                 query
                     .release_group_mbid
                     .is_none_or(|group| release.release_group.release_group_mbid == group)
-            })
-            // The limit was MusicBrainz's to keep; it is kept here too.
-            .take(limit as usize)
-            .collect();
+            });
+        let releases = match recordings {
+            Some(recordings) => {
+                let albums = album_releases_for_track(
+                    &title,
+                    artist.as_deref(),
+                    &recordings,
+                    limit as usize,
+                );
+                if albums.is_empty() {
+                    listed.take(limit as usize).collect()
+                } else {
+                    albums
+                }
+            }
+            None => listed.take(limit as usize).collect(),
+        };
         Ok(CatalogueReleases { releases })
     }
 
@@ -343,6 +382,183 @@ fn label(value: &Option<String>) -> Option<String> {
 /// One release as the search passes it on, or `None` for an entry whose
 /// identifiers do not parse, which has no title, or which is filed under no
 /// release group: none of them can be asked for.
+/// The original album a requested song belongs to, from recordings that carry
+/// it. Singles, compilations, live and remix records are left out; the
+/// earliest studio album (a soundtrack when that is the original home) comes
+/// first, with other albums after it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct AlbumRank {
+    secondary: u8,
+    status: u8,
+    year: i32,
+    score: i64,
+}
+
+fn album_releases_for_track(
+    title: &str,
+    artist: Option<&str>,
+    recordings: &[RecordingSummary],
+    limit: usize,
+) -> Vec<CatalogueRelease> {
+    let wanted_title = normalize_name(title);
+    let mut by_group: HashMap<Uuid, (AlbumRank, CatalogueRelease)> = HashMap::new();
+    for recording in recordings {
+        if normalize_name(&recording.title) != wanted_title {
+            continue;
+        }
+        let recording_artist = credit_text(&recording.artist_credit);
+        if !artist_matches(&recording_artist, artist) {
+            continue;
+        }
+        let score = recording.score.unwrap_or(0);
+        for release in &recording.releases {
+            let Some(candidate) = album_candidate(release, &recording_artist) else {
+                continue;
+            };
+            if !artist_matches(&candidate.release.artist, artist) {
+                continue;
+            }
+            let group_id = candidate.release.release_group.release_group_mbid;
+            let rank = AlbumRank {
+                secondary: candidate.secondary_rank,
+                status: candidate.status_rank,
+                year: candidate.year,
+                score: -score,
+            };
+            let replace = by_group.get(&group_id).is_none_or(|(seen, _)| rank < *seen);
+            if replace {
+                by_group.insert(group_id, (rank, candidate.release));
+            }
+        }
+    }
+    let mut candidates: Vec<_> = by_group.into_values().collect();
+    candidates.sort_by_key(|(rank, _)| *rank);
+    candidates
+        .into_iter()
+        .take(limit)
+        .map(|(_, release)| release)
+        .collect()
+}
+
+struct AlbumCandidate {
+    release: CatalogueRelease,
+    secondary_rank: u8,
+    status_rank: u8,
+    year: i32,
+}
+
+fn album_candidate(release: &RecordingRelease, recording_artist: &str) -> Option<AlbumCandidate> {
+    let mut group = release.release_group.as_ref()?.clone();
+    if group.first_release_date.is_none() {
+        group.first_release_date = release.date.clone();
+    }
+    if !group
+        .primary_type
+        .as_deref()
+        .is_some_and(|kind| kind.eq_ignore_ascii_case("Album"))
+    {
+        return None;
+    }
+    let secondary_rank = secondary_rank(&group.secondary_types)?;
+    let status_rank = release_status_rank(release.status.as_deref())?;
+    let artist = if release.artist_credit.is_empty() {
+        recording_artist.to_owned()
+    } else {
+        credit_text(&release.artist_credit)
+    };
+    if artist.trim().is_empty() {
+        return None;
+    }
+    let title = if release.title.trim().is_empty() {
+        group.title.as_deref()?
+    } else {
+        &release.title
+    };
+    let release_listed = catalogue_release(
+        &release.id,
+        title,
+        &artist,
+        (&release.date, &release.country, &release.status),
+        release.track_count,
+        Some(&group),
+    )?;
+    let year = first_year(
+        group
+            .first_release_date
+            .as_deref()
+            .or(release.date.as_deref()),
+    );
+    Some(AlbumCandidate {
+        release: release_listed,
+        secondary_rank,
+        status_rank,
+        year,
+    })
+}
+
+/// Studio albums first, soundtracks next, and nothing made of other people's
+/// records (compilations, live, remixes).
+fn secondary_rank(kinds: &[String]) -> Option<u8> {
+    let mut rank = 0;
+    for kind in kinds {
+        let kind = kind.trim();
+        if kind.is_empty() {
+            continue;
+        }
+        if kind.eq_ignore_ascii_case("Soundtrack") {
+            rank = 1;
+        } else {
+            return None;
+        }
+    }
+    Some(rank)
+}
+
+fn release_status_rank(status: Option<&str>) -> Option<u8> {
+    match status.map(str::trim) {
+        Some(status) if status.eq_ignore_ascii_case("Official") => Some(0),
+        Some(status) if status.eq_ignore_ascii_case("Promotion") => Some(1),
+        None => Some(2),
+        Some(_) => None,
+    }
+}
+
+fn first_year(date: Option<&str>) -> i32 {
+    date.and_then(|date| date.get(..4))
+        .and_then(|year| year.parse().ok())
+        .unwrap_or(9999)
+}
+
+fn normalize_name(value: &str) -> String {
+    value
+        .to_lowercase()
+        .chars()
+        .map(|character| {
+            if character.is_alphanumeric() {
+                character
+            } else {
+                ' '
+            }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn artist_matches(credited: &str, wanted: Option<&str>) -> bool {
+    let Some(wanted) = wanted.map(normalize_name).filter(|name| !name.is_empty()) else {
+        return true;
+    };
+    let credited = normalize_name(credited);
+    if credited.is_empty() {
+        return false;
+    }
+    let credited = format!(" {credited} ");
+    let wanted = format!(" {wanted} ");
+    credited.contains(&wanted) || wanted.contains(&credited)
+}
+
 fn catalogue_release(
     id: &str,
     title: &str,
