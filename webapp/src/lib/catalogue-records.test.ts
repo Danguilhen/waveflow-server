@@ -112,6 +112,7 @@ describe("recordsOf", () => {
     expect(records).toEqual([
       {
         releaseGroup: "group-1",
+        releaseMbid: "a",
         title: "Post",
         artist: "Björk",
         year: "1995",
@@ -119,6 +120,7 @@ describe("recordsOf", () => {
       },
       {
         releaseGroup: "group-2",
+        releaseMbid: "b",
         title: "Telegram",
         artist: "Björk",
         year: "1995",
@@ -145,6 +147,7 @@ describe("recordsOf", () => {
     ]);
     expect(record).toEqual({
       releaseGroup: "group-1",
+      releaseMbid: "a",
       title: "Edition a",
       artist: "Björk",
       year: null,

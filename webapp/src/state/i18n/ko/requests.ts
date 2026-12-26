@@ -57,4 +57,8 @@ export const requests: Record<keyof typeof en, TranslationValue> = {
   "requests.withdrawFailed": "요청을 철회할 수 없어요.",
   "requests.inLibrary": "{library}에서",
   "requests.yourNote": "메모: {note}",
+  "requests.openDetails": "자세히 보기: {title} — {artist}",
+  "requests.detailsFailed":
+    "앨범 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.",
+  "requests.retry": "다시 시도",
 };

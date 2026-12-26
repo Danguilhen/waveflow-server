@@ -55,4 +55,7 @@ export const requests: Record<keyof typeof en, TranslationValue> = {
   "requests.withdrawFailed": "无法撤回请求。",
   "requests.inLibrary": "在 {library} 中",
   "requests.yourNote": "你的留言：{note}",
+  "requests.openDetails": "查看详情：{title} — {artist}",
+  "requests.detailsFailed": "无法加载唱片详情。请稍后再试。",
+  "requests.retry": "重试",
 };

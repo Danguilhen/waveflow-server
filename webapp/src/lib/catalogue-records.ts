@@ -8,6 +8,8 @@ import type { CatalogueRelease, MemberRequest } from "../api";
 export type CatalogueRecord = {
   /** The release group: what a request names. */
   releaseGroup: string;
+  /** A listed edition, whose tracklist the member can read before asking. */
+  releaseMbid: string;
   title: string;
   artist: string;
   /** The year it first came out, when MusicBrainz says. */
@@ -32,6 +34,7 @@ export function recordsOf(releases: CatalogueRelease[]): CatalogueRecord[] {
     }
     records.set(group.release_group_mbid, {
       releaseGroup: group.release_group_mbid,
+      releaseMbid: release.release_mbid,
       title: group.title || release.title,
       artist: release.artist,
       year: group.first_release_date?.slice(0, 4) || null,

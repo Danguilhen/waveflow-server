@@ -59,4 +59,8 @@ export const requests: Record<keyof typeof en, TranslationValue> = {
   "requests.withdrawFailed": "Non è stato possibile ritirare la richiesta.",
   "requests.inLibrary": "in {library}",
   "requests.yourNote": "La tua nota: {note}",
+  "requests.openDetails": "Mostra dettagli: {title} — {artist}",
+  "requests.detailsFailed":
+    "Non è stato possibile caricare i dettagli del disco. Riprova tra un momento.",
+  "requests.retry": "Riprova",
 };

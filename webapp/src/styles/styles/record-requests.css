@@ -63,8 +63,47 @@
 
 .record-item .cover,
 .record-item strong,
-.record-item > .muted {
+.record-item .muted {
   justify-self: stretch;
+}
+
+/* The cover, title and facts open the record's details: a card's title and
+   metadata are not clamped, so a long name can be read to its end before
+   choosing one of several similar records. */
+.record-open {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.record-open:hover .cover,
+.record-open:focus-visible .cover {
+  translate: 0 -0.28rem;
+}
+
+.record-grid .record-open strong {
+  display: block;
+  overflow: visible;
+  min-height: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.record-grid .record-open .muted {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .record-request {
@@ -76,6 +115,53 @@
 
 .request-dialog[open] {
   width: min(32rem, calc(100vw - 2rem));
+}
+
+.record-details-dialog[open] {
+  width: min(42rem, calc(100vw - 2rem));
+}
+
+.record-details-dialog .record-details-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.record-details-title {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.record-details-title h2,
+.record-details-title p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.record-details-edition {
+  font-size: var(--text-xs);
+}
+
+.record-details-tracks h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-base);
+  overflow-wrap: anywhere;
+}
+
+.record-details-tracks ol {
+  margin: 0;
+  padding-inline-start: var(--space-8);
+}
+
+.record-details-tracks li {
+  padding-block: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.record-details-tracks li small {
+  margin-inline-start: var(--space-3);
 }
 
 .request-dialog-head {

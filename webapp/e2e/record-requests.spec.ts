@@ -161,7 +161,7 @@ test("asks the library for a record it does not have", async ({
     })}`,
   ]);
   await expect(cards).toContainText("Awaiting approval");
-  await expect(cards.getByRole("button")).toHaveCount(0);
+  await expect(cards.getByRole("button", { name: /^Request:/ })).toHaveCount(0);
 
   // The names are what set a record aside, and names can be wrong: it is
   // listed all the same when asked.
@@ -181,6 +181,41 @@ test("asks the library for a record it does not have", async ({
   await expect(
     page.getByRole("listitem").filter({ hasText: "Paul Kelly" }),
   ).toContainText("Your note: The 1985 pressing, if there is a choice");
+});
+
+/**
+ * A card opens the record's details before anybody asks for it: the full
+ * title and the tracklist of the edition MusicBrainz listed, so two records
+ * of the same name can be told apart.
+ */
+test("shows a record's details and tracklist before it is asked for", async ({
+  page,
+}) => {
+  offering();
+  const section = await searched(page, "post");
+  await section.getByRole("button", { name: LOOK }).click();
+  const cards = section.getByRole("listitem");
+  await expect(cards).toHaveCount(2);
+  expect(jobs.writes).toEqual([]);
+
+  const bjork = cards.filter({ hasText: "Björk" });
+  await bjork
+    .getByRole("button", { name: "Show details: Post — Björk" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Post" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByText("11 tracks — Post")).toBeVisible();
+  await expect(dialog.getByText("Track 1")).toBeVisible();
+  await expect(dialog.getByText("Track 11")).toBeVisible();
+  await expectNoWcagViolations(page);
+  // Looking at a record asks for nothing.
+  expect(jobs.writes).toEqual([]);
+
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    bjork.getByRole("button", { name: "Request: Post — Björk" }),
+  ).toBeVisible();
 });
 
 /**
@@ -207,7 +242,7 @@ test("narrows by artist, asks only when asked, and offers a record again once a 
   const bjork = cards.filter({ hasText: "Björk" });
   const kelly = cards.filter({ hasText: "Paul Kelly" });
   await expect(bjork).toContainText("Being fetched");
-  await expect(bjork.getByRole("button")).toHaveCount(0);
+  await expect(bjork.getByRole("button", { name: /^Request:/ })).toHaveCount(0);
   await expect(kelly).toContainText("Refused");
   await expect(
     kelly.getByRole("button", { name: "Request: Post — Paul Kelly" }),
@@ -356,7 +391,7 @@ test("says what became of a request older than a hundred others", async ({
   arrive();
   await expect(cards).toHaveCount(2);
   await expect(kelly).toContainText("Awaiting approval");
-  await expect(kelly.getByRole("button")).toHaveCount(0);
+  await expect(kelly.getByRole("button", { name: /^Request:/ })).toHaveCount(0);
   // The other record, which nobody asked for, is offered now that is known.
   await expect(
     section.getByRole("button", { name: "Request: Post — Björk" }),
@@ -588,7 +623,9 @@ test("does not offer a record delivered since the library was asked", async ({
   const kelly = cards.filter({ hasText: "Paul Kelly" });
   const bjork = cards.filter({ hasText: "Björk" });
   await expect(kelly).toContainText("Being fetched");
-  await expect(bjork.getByRole("button")).toBeVisible();
+  await expect(
+    bjork.getByRole("button", { name: "Request: Post — Björk" }),
+  ).toBeVisible();
 
   fetched.job.state = "succeeded";
   jobs.mine = [
@@ -601,7 +638,7 @@ test("does not offer a record delivered since the library was asked", async ({
   await page.clock.fastForward(REQUESTS_REFRESH_MS);
   await expect(kelly).toContainText("Added to the library");
   await expect(bjork).toContainText("Added to the library");
-  await expect(cards.getByRole("button")).toHaveCount(0);
+  await expect(cards.getByRole("button", { name: /^Request:/ })).toHaveCount(0);
 
   // A look that cannot ask the library knows no more than before: the two
   // records stay delivered since it was last read, and are not offered.
@@ -609,7 +646,7 @@ test("does not offer a record delivered since the library was asked", async ({
   await look.click();
   await expect(section.getByRole("alert")).toBeVisible();
   await expect(cards).toHaveCount(2);
-  await expect(cards.getByRole("button")).toHaveCount(0);
+  await expect(cards.getByRole("button", { name: /^Request:/ })).toHaveCount(0);
   jobs.holdingsDown = false;
 
   await look.click();
@@ -646,7 +683,7 @@ test("does not offer a record delivered since a look that could not ask the libr
   jobs.mine[0].job.state = "succeeded";
   await page.clock.fastForward(REQUESTS_REFRESH_MS);
   await expect(card).toContainText("Added to the library");
-  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /^Request:/ })).toHaveCount(0);
 });
 
 /**

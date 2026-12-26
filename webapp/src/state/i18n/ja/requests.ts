@@ -59,4 +59,8 @@ export const requests: Record<keyof typeof en, TranslationValue> = {
   "requests.withdrawFailed": "リクエストを取り下げられませんでした。",
   "requests.inLibrary": "{library} 内",
   "requests.yourNote": "メモ: {note}",
+  "requests.openDetails": "詳細を表示: {title} — {artist}",
+  "requests.detailsFailed":
+    "アルバムの詳細を読み込めませんでした。しばらくしてからもう一度お試しください。",
+  "requests.retry": "再試行",
 };

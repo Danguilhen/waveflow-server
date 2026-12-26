@@ -57,4 +57,8 @@ export const requests = {
   "requests.withdrawFailed": "The request could not be withdrawn.",
   "requests.inLibrary": "in {library}",
   "requests.yourNote": "Your note: {note}",
+  "requests.openDetails": "Show details: {title} — {artist}",
+  "requests.detailsFailed":
+    "The album details could not be loaded. Try again in a moment.",
+  "requests.retry": "Try again",
 } as const;

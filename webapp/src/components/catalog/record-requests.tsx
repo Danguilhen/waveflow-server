@@ -36,6 +36,7 @@ import { REQUEST_STATE_LABEL, requestTone } from "../../lib/job-labels";
 import { useI18n } from "../../state/i18n";
 import { Icon } from "../layout/icons";
 import { CatalogueCover } from "./catalogue-cover";
+import { RecordDetailsDialog } from "./record-details-dialog";
 import { RequestDialog, recordLine } from "./request-dialog";
 
 /** The longest title or artist the server searches for. */
@@ -97,6 +98,7 @@ export function RecordRequests({
   // Records that look like the library's own are set aside by their names,
   // which can be wrong: the member may list them all the same.
   const [all, setAll] = useState(false);
+  const [viewing, setViewing] = useState<CatalogueRecord | null>(null);
   const [asking, setAsking] = useState<CatalogueRecord | null>(null);
   // The member's own requests, so a card says what became of one after the
   // page was left, and an approval shows without another search.
@@ -335,12 +337,22 @@ export function RecordRequests({
               !settled.has(request.id);
             return (
               <li key={record.releaseGroup} className="record-item">
-                <CatalogueCover
-                  releaseGroupMbid={record.releaseGroup}
-                  title={record.title}
-                />
-                <strong>{record.title}</strong>
-                <span className="muted">{recordLine(record)}</span>
+                <button
+                  type="button"
+                  className="record-open"
+                  aria-label={t("requests.openDetails", {
+                    title: record.title,
+                    artist: record.artist,
+                  })}
+                  onClick={() => setViewing(record)}
+                >
+                  <CatalogueCover
+                    releaseGroupMbid={record.releaseGroup}
+                    title={record.title}
+                  />
+                  <strong>{record.title}</strong>
+                  <span className="muted">{recordLine(record)}</span>
+                </button>
                 {state ? (
                   <span className={`badge ${requestTone(state)}`}>
                     {label ? t(label) : state}
@@ -369,6 +381,12 @@ export function RecordRequests({
             );
           })}
         </ul>
+      ) : null}
+      {viewing ? (
+        <RecordDetailsDialog
+          record={viewing}
+          onClose={() => setViewing(null)}
+        />
       ) : null}
       {asking ? (
         <RequestDialog
