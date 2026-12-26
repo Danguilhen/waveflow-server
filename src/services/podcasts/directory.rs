@@ -176,6 +176,7 @@ pub(super) fn picture_rules(artwork: crate::config::RemoteArtworkSettings) -> Pi
             addresses: artwork.addresses,
             allow_http: false,
             timeout: artwork.timeout,
+            allowed_hosts: None,
         },
     }
 }

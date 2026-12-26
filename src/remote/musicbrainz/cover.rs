@@ -57,6 +57,7 @@ impl CoverArt {
                 // policy alone opens it.
                 allow_http: false,
                 timeout,
+                allowed_hosts: None,
             },
             pacer,
         })
